@@ -336,8 +336,8 @@ nav::-webkit-scrollbar{display:none;}
   <div class="card">
     <div class="card-t">基本情報</div>
     <div class="g3" style="margin-bottom:.8rem">
-      <div class="fg"><label>ホームチーム</label><input id="cfg-home" value="関学大附"></div>
-      <div class="fg"><label>アウェイチーム</label><input id="cfg-away" value="アウェイ"></div>
+      <div class="fg"><label>ホームチーム</label><input class="mi" id="cfg-home" value="関学大附"></div>
+      <div class="fg"><label>アウェイチーム</label><input class="mi" id="cfg-away" value="アウェイ"></div>
       <div class="fg"><label>球場</label><input id="cfg-stadium" value="関学大附グランド" placeholder="関学大附グランド"></div>
     </div>
     <div class="g2" style="margin-bottom:.8rem">
@@ -1511,7 +1511,7 @@ function renderPitcherBox(){
 }
 
 function getCurrentPitcher(){
-  return G.lineup[G.fielding].find(p=>p.isPitcher)||null;
+  return G.lineup[G.fielding].find(p=>p.isPitcher&&!p.retired)||null;
 }
 
 // 現在の投手成績を自動更新するヘルパー
@@ -3247,6 +3247,7 @@ function showSubTeamPopup(team){
     const roleTag = `<span style="font-size:.6rem;color:var(--muted);margin-left:.3rem">${(p.throws||'右')+'投'+(p.bats||'右')+'打'}</span>`;
     const btns = p.retired ? '' : p.isPitcher
       ? `<button class="btn btn-y btn-sm" onclick="showPitcherChangePopup('${team}')">⚾ 投手交代</button>
+         <button class="btn btn-g btn-sm" onclick="showSubReplacePopup('${team}',${i})">代打/交代</button>
          <button class="btn btn-b btn-sm" onclick="showPosChangePopup('${team}',${i})">POS変更</button>`
       : `<button class="btn btn-g btn-sm" onclick="showSubReplacePopup('${team}',${i})">交代</button>
          <button class="btn btn-b btn-sm" onclick="showPosChangePopup('${team}',${i})">POS変更</button>`;
@@ -3339,6 +3340,9 @@ function execSubstitution(){
   const team=_subTeam, outIdx=_subOutIdx;
   const name = document.getElementById('sub-name').value.trim();
   if(!name){toast('⚠️ 選手名を入力してください');return;}
+  // デバッグ: 交代対象を確認
+  const _dbgOut = G.lineup[team][outIdx];
+  console.log(`交代: team=${team} outIdx=${outIdx} outPlayer=${_dbgOut?.name}`);
   const num       = document.getElementById('sub-num').value.trim();
   const pos       = document.getElementById('sub-pos').value;
   const isPitcher = document.getElementById('sub-is-pitcher').checked;
@@ -3355,6 +3359,18 @@ function execSubstitution(){
   newPlayer.subIn = true;
   newPlayer.subInAt = inn;
   G.lineup[team].splice(outIdx + 1, 0, newPlayer);
+
+  // atBatOrderを調整: 現在の打者（代打後）が正しい位置を指すよう補正
+  const activeIdxs = G.lineup[team].map((p,i)=>i).filter(i=>{
+    const p=G.lineup[team][i];
+    return p&&!p.retired&&!p.isPitcher;
+  });
+  if(activeIdxs.length){
+    // 新選手(outIdx+1)がアクティブなら、その位置をatBatOrderに設定
+    const newPlayerIdx = outIdx + 1;
+    const posInActive = activeIdxs.indexOf(newPlayerIdx);
+    if(posInActive >= 0) G.atBatOrder[team] = posInActive;
+  }
 
   pushLog(inn, `🔄 交代: ${outPlayer.name||'選手'} → ${name}（${pos}・${throws}投${bats}打）`, 'sp');
   closePopup();
@@ -3386,8 +3402,30 @@ function execPosChange(team, idx){
   const p = G.lineup[team][idx];
   const inn = `${G.inning}回${G.half==='top'?'表':'裏'}`;
   const oldPos = p.pos;
+  // 投手フラグをtrueにする場合は既存の投手フラグをfalseに
+  if(newPitcher && !p.isPitcher){
+    G.lineup[team].forEach((lp,li)=>{
+      if(li!==idx && lp && !lp.retired && lp.isPitcher) lp.isPitcher=false;
+    });
+  }
   p.pos = newPos;
   p.isPitcher = newPitcher;
+
+  // isPitcher変更でactiveIdxsが変わる場合、atBatOrderを現在の打者に合わせて補正
+  // （打撃側チームのみ補正が必要）
+  if(team === G.batting){
+    const activeIdxs = G.lineup[team].map((lp,li)=>li).filter(li=>{
+      const lp=G.lineup[team][li];
+      return lp&&!lp.retired&&!lp.isPitcher;
+    });
+    if(activeIdxs.length){
+      // 現在の打者インデックスを特定して、そのactiveIdxs内のposを設定
+      const curBatterLineupIdx = getActiveBatterIdx(team);
+      const newPos2 = activeIdxs.indexOf(curBatterLineupIdx);
+      if(newPos2 >= 0) G.atBatOrder[team] = newPos2;
+    }
+  }
+
   pushLog(inn, `📋 守備変更: ${p.name} ${oldPos} → ${newPos}`, 'sp');
   closePopup();
   renderGameUI();
