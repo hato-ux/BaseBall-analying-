@@ -768,10 +768,19 @@ let _cacheSchedule = null;
 let _sbReady       = false;
 
 async function _sbGet(table, id) {
-  const r = await fetch(`${_SB_URL}/rest/v1/${table}?id=eq.${id}&select=data`, {headers: _SB_HDR});
-  if(!r.ok) return null;
-  const rows = await r.json();
-  return rows.length ? rows[0].data : null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5000);
+  try {
+    const r = await fetch(`${_SB_URL}/rest/v1/${table}?id=eq.${id}&select=data`,
+      {headers: _SB_HDR, signal: ctrl.signal});
+    clearTimeout(timer);
+    if(!r.ok) return null;
+    const rows = await r.json();
+    return rows.length ? rows[0].data : null;
+  } catch(e) {
+    clearTimeout(timer);
+    return null;
+  }
 }
 
 async function _sbSet(table, id, data) {
@@ -786,28 +795,28 @@ async function _sbSet(table, id, data) {
 
 // ─── 初期ロード（起動時に一括取得） ───
 async function initSupabase() {
+  // ローカルデータを先にロード（確実な初期化）
+  try { _cacheGames    = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]'); } catch(e){ _cacheGames=[]; }
+  try { _cacheCareer   = JSON.parse(localStorage.getItem(CAREER_KEY)||'{}'); } catch(e){ _cacheCareer={}; }
+  try { _cacheTeams    = JSON.parse(localStorage.getItem(TEAMS_KEY)||'[]'); } catch(e){ _cacheTeams=[]; }
+  try { _cacheSchedule = JSON.parse(localStorage.getItem(SCHEDULE_KEY)||'null'); } catch(e){ _cacheSchedule=null; }
+
+  // Supabaseと非同期同期（失敗しても問題なし）
   try {
-    _cacheGames  = await _sbGet('games',  'main') || JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
-    _cacheCareer = await _sbGet('career', 'main') || JSON.parse(localStorage.getItem(CAREER_KEY)||'{}');
-    _cacheTeams  = await _sbGet('teams',  'main') || JSON.parse(localStorage.getItem(TEAMS_KEY)||'[]');
-    const sbSched = await _sbGet('schedule','main');
-    _cacheSchedule = sbSched
-      || JSON.parse(localStorage.getItem(SCHEDULE_KEY)||'null');
+    const [sbGames, sbCareer, sbTeams, sbSched] = await Promise.all([
+      _sbGet('games','main'),
+      _sbGet('career','main'),
+      _sbGet('teams','main'),
+      _sbGet('schedule','main')
+    ]);
+    if(sbGames)  { _cacheGames   = sbGames;   localStorage.setItem(STORAGE_KEY,  JSON.stringify(sbGames));  }
+    if(sbCareer) { _cacheCareer  = sbCareer;  localStorage.setItem(CAREER_KEY,   JSON.stringify(sbCareer)); }
+    if(sbTeams)  { _cacheTeams   = sbTeams;   localStorage.setItem(TEAMS_KEY,    JSON.stringify(sbTeams));  }
+    if(sbSched)  { _cacheSchedule= sbSched;   localStorage.setItem(SCHEDULE_KEY, JSON.stringify(sbSched));  }
     _sbReady = true;
-
-    // localStorageにも同期（オフライン時のフォールバック用）
-    localStorage.setItem(STORAGE_KEY,  JSON.stringify(_cacheGames));
-    localStorage.setItem(CAREER_KEY,   JSON.stringify(_cacheCareer));
-    localStorage.setItem(TEAMS_KEY,    JSON.stringify(_cacheTeams));
-    if(_cacheSchedule) localStorage.setItem(SCHEDULE_KEY, JSON.stringify(_cacheSchedule));
-
     console.log('✅ Supabase接続成功');
-    toast('☁️ データ同期完了');
   } catch(e) {
-    console.warn('⚠️ Supabase接続失敗、ローカルデータを使用', e);
-    _cacheGames    = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
-    _cacheCareer   = JSON.parse(localStorage.getItem(CAREER_KEY)||'{}');
-    _cacheTeams    = JSON.parse(localStorage.getItem(TEAMS_KEY)||'[]');
+    console.warn('⚠️ Supabase接続失敗、ローカルデータを使用');
     _sbReady = false;
   }
 }
