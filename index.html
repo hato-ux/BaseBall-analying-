@@ -1,10 +1,16 @@
 <!DOCTYPE html>
-<!-- saved from url=(0217)file:///P:/hatori-michika/OneDrive%20-%20%E6%A1%90%E7%94%9F%E5%A4%A7%E5%AD%A6%E3%83%BB%E6%A1%90%E7%94%9F%E5%A4%A7%E5%AD%A6%E7%9F%AD%E6%9C%9F%E5%A4%A7%E5%AD%A6%E9%83%A8/PassageDrive/Workspace/Downloads/index%20(2).html -->
-<html lang="ja"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1a1f2e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="野球スコア">
+  <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>⚾ 野球 PRO MANAGER</title>
-<link href="./index_files/css2" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@300;400;700;900&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#0d1117;--panel:#161d2a;--panel2:#1e2a3d;--panel3:#263346;
@@ -253,29 +259,30 @@ nav::-webkit-scrollbar{display:none;}
 .pc-type-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(240,201,58,.1);}
 </style>
 </head>
-<body style="visibility: visible;">
+<body style="visibility:hidden">
 <header style="height:62px;padding:0 1rem">
   <div style="display:flex;align-items:center;gap:.5rem">
-    <img src="./index_files/logo.png" style="height:54px;width:auto;object-fit:contain;filter:drop-shadow(0 0 8px rgba(220,130,0,.7)) drop-shadow(0 2px 4px rgba(0,0,0,.9));flex-shrink:0;margin-top:2px">
+    <img src="https://hato-ux.github.io/BaseBall-analying-/logo.png"
+      style="height:54px;width:auto;object-fit:contain;filter:drop-shadow(0 0 8px rgba(220,130,0,.7)) drop-shadow(0 2px 4px rgba(0,0,0,.9));flex-shrink:0;margin-top:2px">
     <div style="display:flex;flex-direction:column;line-height:1.15;margin-left:.1rem">
-      <span style="font-family:&#39;Bebas Neue&#39;,sans-serif;font-size:.5rem;letter-spacing:4px;color:#7a5c0f">BASEBALL ANALYTICS</span>
-      <span style="font-family:&#39;Bebas Neue&#39;,sans-serif;font-size:1rem;letter-spacing:3px;background:linear-gradient(135deg,#f0c93a 0%,#c8820a 50%,#f0c93a 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">PRO MANAGER</span>
+      <span style="font-family:'Bebas Neue',sans-serif;font-size:.5rem;letter-spacing:4px;color:#7a5c0f">BASEBALL ANALYTICS</span>
+      <span style="font-family:'Bebas Neue',sans-serif;font-size:1rem;letter-spacing:3px;background:linear-gradient(135deg,#f0c93a 0%,#c8820a 50%,#f0c93a 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">PRO MANAGER</span>
     </div>
   </div>
   <div class="live-badge" id="live-badge"><span class="live-dot"></span>LIVE</div>
 </header>
 <nav>
-  <button class="tb active" onclick="goTab(&#39;home&#39;,this)">🏠 ホーム</button>
-  <button class="tb" id="tb-schedule" onclick="goTab(&#39;schedule&#39;,this)">📅 日程</button>
-  <button class="tb" onclick="goTab(&#39;game&#39;,this)" id="tb-game">⚾ 試合</button>
-  <button class="tb" onclick="goTab(&#39;history&#39;,this)">📁 履歴</button>
-  <button class="tb" onclick="goTab(&#39;teams&#39;,this)">👥 チーム</button>
-  <button class="tb" id="tb-career" onclick="goTab(&#39;career&#39;,this)">🏆 通算成績</button>
-  <button class="tb" id="tb-saber" onclick="goTab(&#39;saber&#39;,this)">🔬 セイバー</button>
-  <button class="tb" id="tb-analysis" onclick="goTab(&#39;analysis&#39;,this)">📊 分析</button>
-  <button class="tb" id="tb-setup" onclick="goTab(&#39;setup&#39;,this)">⚙️ 設定</button>
+  <button class="tb active" onclick="goTab('home',this)">🏠 ホーム</button>
+  <button class="tb" id="tb-schedule" onclick="goTab('schedule',this)">📅 日程</button>
+  <button class="tb" onclick="goTab('game',this)" id="tb-game">⚾ 試合</button>
+  <button class="tb" onclick="goTab('history',this)">📁 履歴</button>
+  <button class="tb" onclick="goTab('teams',this)">👥 チーム</button>
+  <button class="tb" id="tb-career" onclick="goTab('career',this)">🏆 通算成績</button>
+  <button class="tb" id="tb-saber" onclick="goTab('saber',this)">🔬 セイバー</button>
+  <button class="tb" id="tb-analysis" onclick="goTab('analysis',this)">📊 分析</button>
+  <button class="tb" id="tb-setup" onclick="goTab('setup',this)">⚙️ 設定</button>
 </nav>
-<div class="toast" id="toast">☁️ データ同期完了</div>
+<div class="toast" id="toast"></div>
 <div class="overlay" id="overlay"><div class="popup" id="popup-inner"></div></div>
 
 <!-- HOME -->
@@ -288,10 +295,10 @@ nav::-webkit-scrollbar{display:none;}
     <div class="sm"><div class="v" id="hs-hr" style="color:var(--red)">0</div><div class="l">通算HR</div></div>
     <div class="sm"><div class="v" id="hs-avg" style="color:var(--accent)">---</div><div class="l">全体打率</div></div>
   </div>
-  <div class="card"><div class="card-t">最近の試合</div><div id="recent-games"><div style="color:var(--muted);text-align:center;padding:1.5rem;font-size:.85rem">まだ試合記録がありません</div></div></div>
+  <div class="card"><div class="card-t">最近の試合</div><div id="recent-games"></div></div>
   <div style="display:flex;gap:.8rem;flex-wrap:wrap">
-    <button class="btn btn-y" onclick="goTab(&#39;setup&#39;,document.getElementById(&#39;tb-setup&#39;))">⚾ 新試合を始める</button>
-    <button class="btn btn-b" onclick="goTab(&#39;career&#39;,document.getElementById(&#39;tb-career&#39;))">🏆 通算成績を見る</button>
+    <button class="btn btn-y" onclick="goTab('setup',document.getElementById('tb-setup'))">⚾ 新試合を始める</button>
+    <button class="btn btn-b" onclick="goTab('career',document.getElementById('tb-career'))">🏆 通算成績を見る</button>
   </div>
   <!-- クラウド同期 -->
   <div class="card" style="margin-top:.8rem">
@@ -301,9 +308,9 @@ nav::-webkit-scrollbar{display:none;}
     </div>
     <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem">
       <button class="btn btn-b" onclick="migrateToSupabase()">⬆️ ローカルデータをクラウドに移行</button>
-      <button class="btn" onclick="initSupabase().then(()=&gt;toast(&#39;✅ 最新データを取得しました&#39;))">🔄 クラウドから最新データを取得</button>
+      <button class="btn" onclick="initSupabase().then(()=>toast('✅ 最新データを取得しました'))">🔄 クラウドから最新データを取得</button>
     </div>
-    <div id="sb-status" style="font-size:.65rem;color:var(--muted)">✅ Supabase接続中</div>
+    <div id="sb-status" style="font-size:.65rem;color:var(--muted)"></div>
   </div>
   <!-- データ管理 -->
   <div class="card" style="margin-top:.8rem">
@@ -311,16 +318,16 @@ nav::-webkit-scrollbar{display:none;}
     <div style="font-size:.72rem;color:var(--muted);margin-bottom:.7rem">データをファイルで書き出し・読み込みしてチーム間で共有できます</div>
     <div style="display:flex;gap:.5rem;flex-wrap:wrap">
       <button class="btn btn-g" onclick="exportData()">📤 エクスポート</button>
-      <button class="btn btn-b" onclick="document.getElementById(&#39;import-file&#39;).click()">📥 インポート</button>
+      <button class="btn btn-b" onclick="document.getElementById('import-file').click()">📥 インポート</button>
       <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(this)">
     </div>
     <!-- 削除 -->
     <div style="margin-top:.8rem;padding-top:.7rem;border-top:1px solid var(--border)">
       <div style="font-size:.7rem;color:var(--muted);margin-bottom:.5rem">⚠️ データの削除（元に戻せません）</div>
       <div style="display:flex;gap:.5rem;flex-wrap:wrap">
-        <button class="btn btn-r btn-sm" onclick="confirmDeleteData(&#39;games&#39;)">🗑 試合記録を全削除</button>
-        <button class="btn btn-r btn-sm" onclick="confirmDeleteData(&#39;career&#39;)">🗑 通算成績を全削除</button>
-        <button class="btn btn-r btn-sm" onclick="confirmDeleteData(&#39;all&#39;)">🗑 全データ削除</button>
+        <button class="btn btn-r btn-sm" onclick="confirmDeleteData('games')">🗑 試合記録を全削除</button>
+        <button class="btn btn-r btn-sm" onclick="confirmDeleteData('career')">🗑 通算成績を全削除</button>
+        <button class="btn btn-r btn-sm" onclick="confirmDeleteData('all')">🗑 全データ削除</button>
       </div>
     </div>
   </div>
@@ -349,7 +356,10 @@ nav::-webkit-scrollbar{display:none;}
         <datalist id="team-list-home"></datalist>
       </div>
       <div class="fg"><label>アウェイチーム</label>
-        <input class="mi" id="cfg-away" list="team-list-away" placeholder="チーム名を入力または選択">
+        <div style="display:flex;gap:.5rem;align-items:center;">
+          <input class="mi" id="cfg-away" list="team-list-away" placeholder="チーム名を入力または選択" style="flex:1">
+          <button class="btn btn-b btn-sm" onclick="quickAddAwayTeam()" style="white-space:nowrap;flex-shrink:0">＋ 選手追加</button>
+        </div>
         <datalist id="team-list-away"></datalist>
       </div>
       <div class="fg"><label>球場</label><input id="cfg-stadium" value="関学大附グランド" placeholder="関学大附グランド"></div>
@@ -380,7 +390,7 @@ nav::-webkit-scrollbar{display:none;}
       <div class="fg"><label>タイブレーク開始回</label>
         <select id="cfg-tiebreak">
           <option value="0">なし</option>
-          <option value="10-12" selected="">10回（無死1・2塁）</option>
+          <option value="10-12" selected>10回（無死1・2塁）</option>
           <option value="10">10回（無死満塁・高校野球公式）</option>
           <option value="8-12">8回（無死1・2塁）</option>
           <option value="8">8回（無死満塁）</option>
@@ -388,7 +398,7 @@ nav::-webkit-scrollbar{display:none;}
       </div>
       <div class="fg"><label>イニング数</label>
         <select id="cfg-innings">
-          <option value="9" selected="">9回</option>
+          <option value="9" selected>9回</option>
           <option value="7">7回</option>
           <option value="5">5回</option>
         </select>
@@ -398,18 +408,18 @@ nav::-webkit-scrollbar{display:none;}
   <div class="card">
     <div class="card-t">スタメン登録</div>
     <div class="tg-row" id="lu-tabs">
-      <button class="tg active" onclick="showLuTab(&#39;home&#39;,this)" id="lu-tab-home">ホーム</button>
-      <button class="tg" onclick="showLuTab(&#39;away&#39;,this)" id="lu-tab-away">アウェイ</button>
+      <button class="tg active" onclick="showLuTab('home',this)" id="lu-tab-home">ホーム</button>
+      <button class="tg" onclick="showLuTab('away',this)" id="lu-tab-away">アウェイ</button>
     </div>
 
     <!-- ホーム -->
     <div id="lu-home-wrap">
       <!-- チーム選択 -->
       <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.8rem;flex-wrap:wrap">
-        <select id="lu-home-team-sel" onchange="loadTeamToBench(&#39;home&#39;)" style="flex:1;padding:.4rem .6rem;background:var(--panel2);border:1px solid var(--border2);color:var(--text);border-radius:8px;font-size:.82rem">
+        <select id="lu-home-team-sel" onchange="loadTeamToBench('home')" style="flex:1;padding:.4rem .6rem;background:var(--panel2);border:1px solid var(--border2);color:var(--text);border-radius:8px;font-size:.82rem">
           <option value="">― チームを選択 ―</option>
         </select>
-        <button class="btn btn-ghost btn-sm" onclick="fillSample(&#39;home&#39;)">サンプル</button>
+        <button class="btn btn-ghost btn-sm" onclick="fillSample('home')">サンプル</button>
       </div>
 
       <!-- 打順スロット（1〜9） -->
@@ -428,9 +438,9 @@ nav::-webkit-scrollbar{display:none;}
 
       <!-- 手動追加 -->
       <div style="margin-top:.7rem;display:flex;gap:.5rem;flex-wrap:wrap">
-        <button class="btn btn-g btn-sm" onclick="addPlayer(&#39;home&#39;)">＋ 手動追加</button>
-        <button class="btn btn-ghost btn-sm" onclick="loadFromCareer(&#39;home&#39;)">📁 通算から読込</button>
-        <button class="btn btn-ghost btn-sm" onclick="clearLineup(&#39;home&#39;)">🗑 クリア</button>
+        <button class="btn btn-g btn-sm" onclick="addPlayer('home')">＋ 手動追加</button>
+        <button class="btn btn-ghost btn-sm" onclick="loadFromCareer('home')">📁 通算から読込</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearLineup('home')">🗑 クリア</button>
       </div>
 
     </div>
@@ -438,10 +448,10 @@ nav::-webkit-scrollbar{display:none;}
     <!-- アウェイ -->
     <div id="lu-away-wrap" style="display:none">
       <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.8rem;flex-wrap:wrap">
-        <select id="lu-away-team-sel" onchange="loadTeamToBench(&#39;away&#39;)" style="flex:1;padding:.4rem .6rem;background:var(--panel2);border:1px solid var(--border2);color:var(--text);border-radius:8px;font-size:.82rem">
+        <select id="lu-away-team-sel" onchange="loadTeamToBench('away')" style="flex:1;padding:.4rem .6rem;background:var(--panel2);border:1px solid var(--border2);color:var(--text);border-radius:8px;font-size:.82rem">
           <option value="">― チームを選択 ―</option>
         </select>
-        <button class="btn btn-ghost btn-sm" onclick="fillSample(&#39;away&#39;)">サンプル</button>
+        <button class="btn btn-ghost btn-sm" onclick="fillSample('away')">サンプル</button>
       </div>
       <div style="font-size:.65rem;color:var(--muted);letter-spacing:2px;margin-bottom:.4rem">LINEUP — タップして外す</div>
       <div id="lu-away-slots"></div>
@@ -452,9 +462,9 @@ nav::-webkit-scrollbar{display:none;}
       <div style="font-size:.65rem;color:var(--muted);letter-spacing:2px;margin:.6rem 0 .4rem">BENCH — タップしてスタメンに追加</div>
       <div id="lu-away-bench" style="display:flex;flex-wrap:wrap;gap:.35rem;min-height:36px"></div>
       <div style="margin-top:.7rem;display:flex;gap:.5rem;flex-wrap:wrap">
-        <button class="btn btn-g btn-sm" onclick="addPlayer(&#39;away&#39;)">＋ 手動追加</button>
-        <button class="btn btn-ghost btn-sm" onclick="loadFromCareer(&#39;away&#39;)">📁 通算から読込</button>
-        <button class="btn btn-ghost btn-sm" onclick="clearLineup(&#39;away&#39;)">🗑 クリア</button>
+        <button class="btn btn-g btn-sm" onclick="addPlayer('away')">＋ 手動追加</button>
+        <button class="btn btn-ghost btn-sm" onclick="loadFromCareer('away')">📁 通算から読込</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearLineup('away')">🗑 クリア</button>
       </div>
 
     </div>
@@ -480,7 +490,7 @@ nav::-webkit-scrollbar{display:none;}
 
   <!-- イニング/カウント/ベース -->
   <div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.7rem;flex-wrap:wrap">
-    <div style="font-family:&#39;Bebas Neue&#39;,sans-serif;font-size:1.2rem;color:var(--blue)" id="inn-label">1回表</div>
+    <div style="font-family:'Bebas Neue',sans-serif;font-size:1.2rem;color:var(--blue)" id="inn-label">1回表</div>
     <div class="count-wrap">
       <div class="cg"><div class="cl">B</div><div class="dots"><div class="dot ball" id="db0"></div><div class="dot ball" id="db1"></div><div class="dot ball" id="db2"></div></div></div>
       <div class="cg"><div class="cl">S</div><div class="dots"><div class="dot str" id="ds0"></div><div class="dot str" id="ds1"></div></div></div>
@@ -524,10 +534,10 @@ nav::-webkit-scrollbar{display:none;}
     <!-- 球速選択 -->
     <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.6rem">
       <div style="font-size:.6rem;color:var(--muted);letter-spacing:2px;white-space:nowrap">SPEED</div>
-      <select id="speed-select" onchange="_inlineSpeed=this.value?parseInt(this.value):null" style="flex:1;background:var(--panel2);border:1px solid var(--border2);color:var(--text);border-radius:6px;padding:.25rem .4rem;font-size:.8rem;font-family:&#39;Bebas Neue&#39;,sans-serif;letter-spacing:1px">
+      <select id="speed-select" onchange="_inlineSpeed=this.value?parseInt(this.value):null" style="flex:1;background:var(--panel2);border:1px solid var(--border2);color:var(--text);border-radius:6px;padding:.25rem .4rem;font-size:.8rem;font-family:'Bebas Neue',sans-serif;letter-spacing:1px">
         <option value="">― km/h</option>
       </select>
-      <div id="speed-display" style="font-family:&#39;Bebas Neue&#39;,sans-serif;font-size:1.1rem;color:var(--accent);min-width:3.5rem;text-align:right">―</div>
+      <div id="speed-display" style="font-family:'Bebas Neue',sans-serif;font-size:1.1rem;color:var(--accent);min-width:3.5rem;text-align:right">―</div>
     </div>
 
     <!-- グリッド＋打席履歴 -->
@@ -536,66 +546,67 @@ nav::-webkit-scrollbar{display:none;}
       <!-- 5x5グリッド（キャッチャー目線） -->
       <div style="position:relative;width:220px;height:220px;flex-shrink:0">
         <!-- 背景SVG：ピッチャーシルエット＋ホームベース（キャッチャー目線） -->
-        <svg viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0">
+        <svg viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg"
+          style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0">
           <defs>
-            <radialgradient id="moundGrad" cx="50%" cy="100%" r="60%">
-              <stop offset="0%" stop-color="rgba(255,255,255,0.06)"></stop>
-              <stop offset="100%" stop-color="rgba(255,255,255,0)"></stop>
-            </radialgradient>
+            <radialGradient id="moundGrad" cx="50%" cy="100%" r="60%">
+              <stop offset="0%" stop-color="rgba(255,255,255,0.06)"/>
+              <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+            </radialGradient>
           </defs>
 
           <!-- マウンド光 -->
-          <ellipse cx="110" cy="82" rx="38" ry="10" fill="url(#moundGrad)"></ellipse>
+          <ellipse cx="110" cy="82" rx="38" ry="10" fill="url(#moundGrad)"/>
 
           <!-- ホームベース（下部・ペンタゴン） -->
           <g opacity="0.22">
-            <polygon points="110,213 85,200 85,183 135,183 135,200" fill="white"></polygon>
+            <polygon points="110,213 85,200 85,183 135,183 135,200" fill="white"/>
           </g>
 
           <!-- ピッチャーシルエット（左投げ・Skubal風・リリース直前） -->
           <g opacity="0.12" transform="translate(108,68) scale(0.88)">
             <!-- 軸足（左足・マウンド接地） -->
-            <path d="M8,52 Q12,62 18,66 Q14,70 8,68 Q2,64 2,52 Z" fill="white"></path>
-            <ellipse cx="15" cy="67" rx="7" ry="3" fill="white" transform="rotate(15,15,67)"></ellipse>
+            <path d="M8,52 Q12,62 18,66 Q14,70 8,68 Q2,64 2,52 Z" fill="white"/>
+            <ellipse cx="15" cy="67" rx="7" ry="3" fill="white" transform="rotate(15,15,67)"/>
 
             <!-- 踏み出し右脚（大きく前方へ・膝曲がり） -->
-            <path d="M2,44 Q-8,50 -18,58 Q-22,72 -20,78 Q-16,80 -14,76 Q-14,66 -6,56 Q4,50 8,44 Z" fill="white"></path>
-            <ellipse cx="-17" cy="78" rx="7" ry="3" fill="white" transform="rotate(-20,-17,78)"></ellipse>
+            <path d="M2,44 Q-8,50 -18,58 Q-22,72 -20,78 Q-16,80 -14,76 Q-14,66 -6,56 Q4,50 8,44 Z" fill="white"/>
+            <ellipse cx="-17" cy="78" rx="7" ry="3" fill="white" transform="rotate(-20,-17,78)"/>
 
             <!-- 腰・骨盤（前傾・回転） -->
-            <path d="M-4,34 Q-8,44 2,50 Q8,50 14,44 Q10,34 4,32 Z" fill="white"></path>
+            <path d="M-4,34 Q-8,44 2,50 Q8,50 14,44 Q10,34 4,32 Z" fill="white"/>
 
             <!-- 上体（大きく前傾・捻り） -->
-            <path d="M0,10 Q-6,22 -2,34 Q2,36 8,34 Q14,22 10,10 Z" fill="white"></path>
+            <path d="M0,10 Q-6,22 -2,34 Q2,36 8,34 Q14,22 10,10 Z" fill="white"/>
 
             <!-- 頭（帽子・前傾） -->
-            <circle cx="5" cy="2" r="9" fill="white"></circle>
+            <circle cx="5" cy="2" r="9" fill="white"/>
             <!-- 帽子 -->
-            <path d="M-4,2 Q-2,-8 14,-4 Q12,0 4,-2 Z" fill="white"></path>
+            <path d="M-4,2 Q-2,-8 14,-4 Q12,0 4,-2 Z" fill="white"/>
             <!-- つば -->
-            <path d="M14,-4 Q20,-2 18,2" stroke="white" stroke-width="2" fill="none" stroke-linecap="round"></path>
+            <path d="M14,-4 Q20,-2 18,2" stroke="white" stroke-width="2" fill="none" stroke-linecap="round"/>
 
             <!-- 投球腕（左腕・頭上から大きく振り下ろし） -->
             <!-- 上腕 -->
-            <path d="M6,14 Q16,4 24,-6 Q26,-10 22,-12 Q16,-8 8,4 Z" fill="white"></path>
+            <path d="M6,14 Q16,4 24,-6 Q26,-10 22,-12 Q16,-8 8,4 Z" fill="white"/>
             <!-- 前腕（リリースポイント・斜め下へ） -->
-            <path d="M22,-12 Q30,-18 36,-22" stroke="white" stroke-width="7" fill="none" stroke-linecap="round"></path>
-            <path d="M34,-20 Q40,-24 44,-26" stroke="white" stroke-width="5" fill="none" stroke-linecap="round"></path>
+            <path d="M22,-12 Q30,-18 36,-22" stroke="white" stroke-width="7" fill="none" stroke-linecap="round"/>
+            <path d="M34,-20 Q40,-24 44,-26" stroke="white" stroke-width="5" fill="none" stroke-linecap="round"/>
             <!-- 手首スナップ -->
-            <path d="M42,-25 Q46,-28 48,-26" stroke="white" stroke-width="4" fill="none" stroke-linecap="round"></path>
+            <path d="M42,-25 Q46,-28 48,-26" stroke="white" stroke-width="4" fill="none" stroke-linecap="round"/>
 
             <!-- グラブ腕（右腕・前方へ突き出し） -->
-            <path d="M2,16 Q-10,20 -20,18 Q-22,16 -20,12 Q-10,14 2,12 Z" fill="white"></path>
+            <path d="M2,16 Q-10,20 -20,18 Q-22,16 -20,12 Q-10,14 2,12 Z" fill="white"/>
             <!-- グラブ -->
-            <path d="M-20,12 Q-28,10 -30,16 Q-26,20 -18,18 Z" fill="white"></path>
+            <path d="M-20,12 Q-28,10 -30,16 Q-26,20 -18,18 Z" fill="white"/>
 
             <!-- ボール（リリース直後・左上） -->
-            <circle cx="50" cy="-28" r="5.5" fill="white"></circle>
-            <path d="M47,-31 Q50,-27 53,-29" stroke="rgba(100,100,100,0.4)" stroke-width="1.2" fill="none"></path>
-            <path d="M48,-26 Q51,-30 54,-27" stroke="rgba(100,100,100,0.4)" stroke-width="1.2" fill="none"></path>
+            <circle cx="50" cy="-28" r="5.5" fill="white"/>
+            <path d="M47,-31 Q50,-27 53,-29" stroke="rgba(100,100,100,0.4)" stroke-width="1.2" fill="none"/>
+            <path d="M48,-26 Q51,-30 54,-27" stroke="rgba(100,100,100,0.4)" stroke-width="1.2" fill="none"/>
 
             <!-- ユニフォームのライン（胸番号あたり） -->
-            <path d="M2,14 Q4,22 4,30" stroke="rgba(255,255,255,0.3)" stroke-width="1.5" fill="none"></path>
+            <path d="M2,14 Q4,22 4,30" stroke="rgba(255,255,255,0.3)" stroke-width="1.5" fill="none"/>
           </g>
         </svg>
         <div id="inline-zone-grid" style="position:relative;z-index:1;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;width:220px;height:220px"></div>
@@ -654,17 +665,17 @@ nav::-webkit-scrollbar{display:none;}
   <div class="sec-t">通算成績</div>
   <div class="sec-s">全試合を集計した選手別通算成績</div>
   <div class="tg-row" id="career-tabs">
-    <button class="tg active" onclick="showCareer(&#39;batting&#39;,this)">打者成績</button>
-    <button class="tg" onclick="showCareer(&#39;pitching&#39;,this)">投手成績</button>
+    <button class="tg active" onclick="showCareer('batting',this)">打者成績</button>
+    <button class="tg" onclick="showCareer('pitching',this)">投手成績</button>
   </div>
   <!-- チームフィルター -->
   <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.8rem;flex-wrap:wrap">
     <span style="font-size:.7rem;color:var(--muted);letter-spacing:1px">チーム絞込:</span>
     <div class="tg-row" id="career-team-filter" style="margin-bottom:0">
-      <button class="tg active" onclick="setCareerTeamFilter(&#39;all&#39;,this)">全選手</button>
-      <button class="tg" onclick="setCareerTeamFilter(&#39;kankogaku&#39;,this)">関学大附</button>
-      <button class="tg" id="career-filter-home" onclick="setCareerTeamFilter(&#39;home&#39;,this)">ホーム</button>
-      <button class="tg" id="career-filter-away" onclick="setCareerTeamFilter(&#39;away&#39;,this)">アウェイ</button>
+      <button class="tg active" onclick="setCareerTeamFilter('all',this)">全選手</button>
+      <button class="tg" onclick="setCareerTeamFilter('kankogaku',this)">関学大附</button>
+      <button class="tg" id="career-filter-home" onclick="setCareerTeamFilter('home',this)">ホーム</button>
+      <button class="tg" id="career-filter-away" onclick="setCareerTeamFilter('away',this)">アウェイ</button>
     </div>
   </div>
   <div id="career-content"></div>
@@ -678,18 +689,18 @@ nav::-webkit-scrollbar{display:none;}
   <div class="sec-t">セイバーメトリクス</div>
   <div class="sec-s">通算成績から算出した高度指標</div>
   <div class="tg-row" id="saber-tabs">
-    <button class="tg active" onclick="showSaber(&#39;batting&#39;,this)">打者指標</button>
-    <button class="tg" onclick="showSaber(&#39;pitching&#39;,this)">投手指標</button>
-    <button class="tg" onclick="showSaber(&#39;guide&#39;,this)">評価基準</button>
+    <button class="tg active" onclick="showSaber('batting',this)">打者指標</button>
+    <button class="tg" onclick="showSaber('pitching',this)">投手指標</button>
+    <button class="tg" onclick="showSaber('guide',this)">評価基準</button>
   </div>
   <!-- チームフィルター -->
   <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.8rem;flex-wrap:wrap">
     <span style="font-size:.7rem;color:var(--muted);letter-spacing:1px">チーム絞込:</span>
     <div class="tg-row" id="saber-team-filter" style="margin-bottom:0">
-      <button class="tg active" onclick="setSaberTeamFilter(&#39;all&#39;,this)">全選手</button>
-      <button class="tg" onclick="setSaberTeamFilter(&#39;kankogaku&#39;,this)">関学大附</button>
-      <button class="tg" id="saber-filter-home" onclick="setSaberTeamFilter(&#39;home&#39;,this)">ホーム</button>
-      <button class="tg" id="saber-filter-away" onclick="setSaberTeamFilter(&#39;away&#39;,this)">アウェイ</button>
+      <button class="tg active" onclick="setSaberTeamFilter('all',this)">全選手</button>
+      <button class="tg" onclick="setSaberTeamFilter('kankogaku',this)">関学大附</button>
+      <button class="tg" id="saber-filter-home" onclick="setSaberTeamFilter('home',this)">ホーム</button>
+      <button class="tg" id="saber-filter-away" onclick="setSaberTeamFilter('away',this)">アウェイ</button>
     </div>
   </div>
   <div id="saber-content"></div>
@@ -702,25 +713,25 @@ nav::-webkit-scrollbar{display:none;}
 
   <!-- 打者/投手切替 -->
   <div class="tg-row" id="analysis-mode-tabs" style="margin-bottom:.6rem">
-    <button class="tg active" onclick="setAnalysisMode(&#39;batter&#39;,this)">⚾ 打者分析</button>
-    <button class="tg" onclick="setAnalysisMode(&#39;pitcher&#39;,this)">🎯 投手分析</button>
+    <button class="tg active" onclick="setAnalysisMode('batter',this)">⚾ 打者分析</button>
+    <button class="tg" onclick="setAnalysisMode('pitcher',this)">🎯 投手分析</button>
   </div>
 
   <!-- チームフィルター -->
   <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.6rem;flex-wrap:wrap">
     <span style="font-size:.7rem;color:var(--muted);letter-spacing:1px">チーム:</span>
     <div class="tg-row" id="analysis-team-filter" style="margin-bottom:0">
-      <button class="tg active" onclick="setAnalysisTeamFilter(&#39;all&#39;,this)">全選手</button>
-      <button class="tg" onclick="setAnalysisTeamFilter(&#39;kankogaku&#39;,this)">関学大附</button>
+      <button class="tg active" onclick="setAnalysisTeamFilter('all',this)">全選手</button>
+      <button class="tg" onclick="setAnalysisTeamFilter('kankogaku',this)">関学大附</button>
     </div>
   </div>
   <!-- 対戦相手 左右フィルター -->
   <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.6rem;flex-wrap:wrap" id="analysis-hand-filter-row">
     <span style="font-size:.7rem;color:var(--muted);letter-spacing:1px" id="analysis-hand-label">対戦相手:</span>
     <div class="tg-row" id="analysis-hand-filter" style="margin-bottom:0">
-      <button class="tg active" onclick="setAnalysisHandFilter(&#39;all&#39;,this)">全て</button>
-      <button class="tg" onclick="setAnalysisHandFilter(&#39;right&#39;,this)">右</button>
-      <button class="tg" onclick="setAnalysisHandFilter(&#39;left&#39;,this)">左</button>
+      <button class="tg active" onclick="setAnalysisHandFilter('all',this)">全て</button>
+      <button class="tg" onclick="setAnalysisHandFilter('right',this)">右</button>
+      <button class="tg" onclick="setAnalysisHandFilter('left',this)">左</button>
     </div>
   </div>
   <!-- 選手選択 -->
@@ -802,9 +813,18 @@ async function initSupabase() {
 }
 
 // ─── 同期アクセス関数（キャッシュ経由） ───
-function loadGames()   { return _cacheGames   || JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]'); }
-function loadCareer()  { return _cacheCareer  || JSON.parse(localStorage.getItem(CAREER_KEY)||'{}'); }
-function loadTeams()   { return _cacheTeams   || JSON.parse(localStorage.getItem(TEAMS_KEY)||'[]'); }
+function loadGames()   {
+  if(_cacheGames) return _cacheGames;
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]'); } catch(e){ return []; }
+}
+function loadCareer()  {
+  if(_cacheCareer) return _cacheCareer;
+  try { return JSON.parse(localStorage.getItem(CAREER_KEY)||'{}'); } catch(e){ return {}; }
+}
+function loadTeams()   {
+  if(_cacheTeams) return _cacheTeams;
+  try { return JSON.parse(localStorage.getItem(TEAMS_KEY)||'[]'); } catch(e){ return []; }
+} }
 
 function saveGames(g) {
   _cacheGames = g;
@@ -1165,6 +1185,19 @@ const _bench = {home:[], away:[]};
 const _spSlot = {home:null, away:null};
 let _swapMode = {side:null, idx:null};
 
+
+function quickAddAwayTeam(){
+  const awayName = (document.getElementById('cfg-away').value||'').trim();
+  if(!awayName){ toast('⚠️ まずアウェイチーム名を入力してください'); return; }
+  const teams = loadTeams();
+  let teamIdx = teams.findIndex(t=>t.name===awayName);
+  if(teamIdx < 0){
+    teams.push({name:awayName, players:[]});
+    saveTeams(teams);
+    teamIdx = teams.length - 1;
+  }
+  _showTeamEditPopup(teamIdx, teams[teamIdx].name, teams[teamIdx].players);
+}
 function initSetupPage(){
   const homeEl = document.getElementById('cfg-home');
   const stadEl = document.getElementById('cfg-stadium');
@@ -1324,7 +1357,8 @@ function addToBenchClick(side, bi){
 }
 
 function showBenchPlayerPopup(side, bi){
-  const p = _bench[side][bi];
+  const p = _bench[side]?.[bi];
+  if(!p){toast('⚠️ ベンチ選手が見つかりません');return;}
   const emptySlots = G.lineup[side].map((v,i)=>v===null?i:-1).filter(i=>i>=0);
   const slotsFull  = emptySlots.length === 0;
   const posOpts    = POSITIONS.map(pp=>`<option value="${pp}"${pp===p.pos?' selected':''}>${pp}</option>`).join('');
@@ -1513,13 +1547,21 @@ function startGame(){
   // nullスロットを除去して試合用配列に変換
   G.lineup.home = G.lineup.home.filter(p=>p!==null);
   G.lineup.away = G.lineup.away.filter(p=>p!==null);
-  // 打順スロットにいた選手全員に inBattingOrder フラグを立てる
+  // 打順スロットの選手にinBattingOrder=true、先発投手(SP)にはfalse
   ['home','away'].forEach(side=>{
-    G.lineup[side].forEach(p=>{ if(p) p.inBattingOrder = true; });
+    G.lineup[side].forEach(p=>{
+      if(!p) return;
+      // 純粋な専用先発投手(isStartingPitcher=true, subIn=false, 打順登録なし)
+      if(p.isPitcher && p.isStartingPitcher && !p.subIn && !p.inBattingOrder){
+        p.inBattingOrder = false;
+      } else {
+        p.inBattingOrder = true;
+      }
+    });
   });
-  // 打順スロットに入っている選手に inBattingOrder フラグをセット
+  // 打順スロットに入っている選手に inBattingOrder フラグをセット(重複だが安全)
   ['home','away'].forEach(side=>{
-    G.lineup[side].forEach(p=>{ if(p) p.inBattingOrder = true; });
+    G.lineup[side].forEach(p=>{ if(p && p.inBattingOrder !== false) p.inBattingOrder = true; });
   });
   // 打順スロットの選手に inBattingOrder フラグを付与
   ['home','away'].forEach(side=>{
@@ -1601,9 +1643,12 @@ function renderBases(){
 }
 
 function renderBatterBox(){
-  const t=G.batting,idx=getActiveBatterIdx(t);
+  const t=G.batting;
+  if(!G.lineup[t] || !G.lineup[t].length){return;}
+  const idx=getActiveBatterIdx(t);
+  if(idx<0||idx>=G.lineup[t].length){return;}
   const p=G.lineup[t][idx];
-  if(!p)return;
+  if(!p||!p.name)return;
   // デバッグ: console で打者情報を確認
   const _activeIdxs = G.lineup[t].map((lp,li)=>li).filter(li=>{
     const lp=G.lineup[t][li];
@@ -1611,7 +1656,6 @@ function renderBatterBox(){
     if(lp.isPitcher&&lp.isStartingPitcher&&!lp.subIn) return false;
     return true;
   });
-  console.log(`[打者] ${t} atBatOrder=${G.atBatOrder[t]} activeLen=${_activeIdxs.length} lineupIdx=${idx} name=${p.name}`);
   const activeIdx = G.lineup[t].filter((_,i)=>i<=idx&&!G.lineup[t][i].retired).length - 1;
   document.getElementById('batter-name').textContent=`${p.num?'#'+p.num+' ':''}${p.name||'名前未登録'}`;
   const avg=p.ab>0?' | 打率 '+(p.h/p.ab).toFixed(3):'';
@@ -1629,7 +1673,8 @@ function renderPitcherBox(){
 }
 
 function getCurrentPitcher(){
-  return G.lineup[G.fielding].find(p=>p.isPitcher&&!p.retired)||null;
+  if(!G.lineup||!G.lineup[G.fielding]) return null;
+  return G.lineup[G.fielding].find(p=>p&&p.isPitcher&&!p.retired)||null;
 }
 
 // 現在の投手成績を自動更新するヘルパー
@@ -1757,6 +1802,8 @@ function execPinchRun(){
   const baseIdx=parseInt(document.getElementById('pr-out').value);
   const newName=document.getElementById('pr-name').value.trim();
   if(!newName){toast('選手名を入力してください');return;}
+  if(isNaN(baseIdx)||baseIdx<0||baseIdx>2){toast('⚠️ 塁を選択してください');return;}
+  if(!G.bases[baseIdx]){toast('⚠️ その塁に走者がいません');return;}
   const inn=`${G.inning}回${G.half==='top'?'表':'裏'}`;
   const oldName=G.bases[baseIdx];
   G.bases[baseIdx]=newName;
@@ -2117,6 +2164,9 @@ function handleResult(type){
   const team=G.batting;
   const idx=getActiveBatterIdx(team);
   const batter=G.lineup[team][idx];
+  if(!batter && !['steal','passball','wildpitch','balk','error'].includes(type)){
+    toast('⚠️ 打者が見つかりません。打順を確認してください');return;
+  }
   const bn=batter?(batter.name||'走者'):'走者'; // 名前不明は'走者'
   const inn=`${G.inning}回${G.half==='top'?'表':'裏'}`;
 
@@ -2211,7 +2261,7 @@ function handleResult(type){
     // ── 四死球 ──
     case 'bb':
     case 'walk':    if(batter){batter.bb++;} trackPitcher('bb'); runs=advForced(1); logText=`${bn} 四球`; logCls='bb'; pushAtBat('BB'); endAB(); break;
-    case 'hbp':     if(batter){batter.bb++;} trackPitcher('bb'); runs=advForced(1); logText=`${bn} 死球`; logCls='bb'; pushAtBat('HBP'); endAB(); break;
+    case 'hbp':     if(batter){batter.hbp=(batter.hbp||0)+1;} trackPitcher('bb'); runs=advForced(1); logText=`${bn} 死球`; logCls='bb'; pushAtBat('HBP'); endAB(); break;
     case 'catint':  if(batter){batter.bb++;} runs=advForced(1); logText=`${bn} 打撃妨害`; logCls='bb'; pushAtBat('CI'); endAB(); toast('🛡️ 打撃妨害 出塁'); break;
     // ── アウト ──
     case 'dp': showDPPopup(); return;
@@ -2233,7 +2283,7 @@ function handleResult(type){
     case 'e':
     case 'error': showErrorPopup();return;
     case 'sac':
-      if(batter){batter.sac=(batter.sac||0)+1;}
+      if(batter){batter.sac=(batter.sac||0)+1; batter.sh=(batter.sh||0)+1;}
       G.outs++;G.balls=0;G.strikes=0;
       trackPitcher('out');
       logText=`${bn} 犠打`; logCls='out';
@@ -2245,7 +2295,7 @@ function handleResult(type){
         G.outs++;G.balls=0;G.strikes=0;
         trackPitcher('out');
         G.bases[2]=null; addRun(team,runner3);
-        if(batter){ batter.rbi=(batter.rbi||0)+1; batter.sac=(batter.sac||0)+1; }
+        if(batter){ batter.rbi=(batter.rbi||0)+1; batter.sac=(batter.sac||0)+1; batter.sf=(batter.sf||0)+1; }
         logText=`${bn} 犠飛（${runner3} 生還）`; logCls='hit';
         pushAtBat('SF',1); endAB();
       } break;
@@ -2285,7 +2335,11 @@ function addRun(team,runner,earned=true){
     if(pit) pit.er=(pit.er||0)+1;
   }
 }
-function endAB(){G.atBatOrder[G.batting]++;G.balls=0;G.strikes=0;}
+function endAB(){
+  G.atBatOrder[G.batting]++;
+  G.balls=0;G.strikes=0;
+  _atBatPitches=[];
+}
 
 // retired選手をスキップして現在の打者インデックスを返す
 function getActiveBatterIdx(team){
@@ -2293,9 +2347,9 @@ function getActiveBatterIdx(team){
   const activeIdxs = lineup.map((p,i)=>i).filter(i=>{
     const p = lineup[i];
     if(!p || !p.name || p.retired) return false;
-    // 試合開始時にlineupに追加された「純粋な専用投手」を除外
-    // 条件: isPitcher=true かつ isStartingPitcher=true かつ subIn=false
-    // ポジション変更でisPitcherになった選手(isStartingPitcher=false)は打順に残す
+    // inBattingOrderフラグがあればそれを最優先で使う
+    if(typeof p.inBattingOrder !== 'undefined') return !!p.inBattingOrder;
+    // フォールバック: 純粋な専用投手(isStartingPitcher=true, subIn=false)を除外
     if(p.isPitcher && p.isStartingPitcher && !p.subIn) return false;
     return true;
   });
@@ -2372,7 +2426,10 @@ function _getTBRunner(team, offset){
   const lineup = G.lineup[team];
   const activeIdxs = lineup.map((p,i)=>i).filter(i=>{
     const p=lineup[i];
-    return p&&!p.retired&&!p.isPitcher;
+    if(!p||!p.name||p.retired) return false;
+    if(typeof p.inBattingOrder !== 'undefined') return !!p.inBattingOrder;
+    if(p.isPitcher&&p.isStartingPitcher&&!p.subIn) return false;
+    return true;
   });
   if(!activeIdxs.length) return null;
   const curPos = G.atBatOrder[team] % activeIdxs.length;
@@ -2665,7 +2722,8 @@ function showStealPopup(){
 function execSteal(i,ok){
   const inn=`${G.inning}回${G.half==='top'?'表':'裏'}`,runner=G.bases[i];saveHistory();
   if(ok){
-    G.bases[i]=null;G.bases[i+1]=runner;
+    G.bases[i]=null;
+    if(i+1<=2) G.bases[i+1]=runner;
     const p=G.lineup[G.batting].find(pl=>pl.name===runner);if(p)p.sb++;
     pushLog(inn,`🏃 ${runner} 盗塁成功（${i+1}→${i+2}塁）`,'sp');toast(`🏃 盗塁成功 ${runner}`);
   } else {
@@ -3573,6 +3631,7 @@ let _subTeam='', _subOutIdx=0;
 function showSubReplacePopup(team, outIdx){
   _subTeam=team; _subOutIdx=outIdx;
   const outPlayer = G.lineup[team][outIdx];
+  if(!outPlayer){toast('⚠️ 選手が見つかりません');closePopup();return;}
   // チーム登録済み選手を取得（ベンチ選手）
   const teams = loadTeams();
   const teamObj = teams.find(t=>t.name===G.teams[team]);
@@ -3641,9 +3700,7 @@ function execSubstitution(){
   const team=_subTeam, outIdx=_subOutIdx;
   const name = document.getElementById('sub-name').value.trim();
   if(!name){toast('⚠️ 選手名を入力してください');return;}
-  // デバッグ: 交代対象を確認
-  const _dbgOut = G.lineup[team][outIdx];
-  console.log(`交代: team=${team} outIdx=${outIdx} outPlayer=${_dbgOut?.name}`);
+
   const num       = document.getElementById('sub-num').value.trim();
   const pos       = document.getElementById('sub-pos').value;
   const isPitcher = document.getElementById('sub-is-pitcher').checked;
@@ -3658,6 +3715,7 @@ function execSubstitution(){
 
   const newPlayer = freshPlayer(name, num, pos, isPitcher, throws, bats);
   newPlayer.subIn = true;
+  newPlayer.inBattingOrder = !isPitcher; // 代打=打順に含む、守備のみ=除外
   newPlayer.subInAt = inn;
   newPlayer.inBattingOrder = true; // 打順引き継ぎ
   G.lineup[team].splice(outIdx + 1, 0, newPlayer);
@@ -6477,7 +6535,9 @@ function confirmDirectPlayerAdd(side){
   const bats   = document.getElementById('dpa-bats').value;
   const isp    = document.getElementById('dpa-pitcher').checked;
   if(slotIdx < 0){ toast('⚠️ 打順の空きがありません'); return; }
-  G.lineup[side][slotIdx] = freshPlayer(name, num, pos, isp, throws, bats);
+  const _newP = freshPlayer(name, num, pos, isp, throws, bats);
+  _newP.inBattingOrder = !isp;
+  G.lineup[side][slotIdx] = _newP;
   closePopup();
   renderLineupSlots(side);
   toast(`✅ ${name} を${slotIdx+1}番に追加`);
@@ -6524,12 +6584,23 @@ function execDirectAdd(side, slotIdx){
   const isp    = document.getElementById('da-pitcher').checked;
   const throws = document.getElementById('da-throws').value;
   const bats   = document.getElementById('da-bats').value;
-  G.lineup[side][slotIdx] = freshPlayer(name, num, pos, isp, throws, bats);
+  const _newP = freshPlayer(name, num, pos, isp, throws, bats);
+  _newP.inBattingOrder = !isp;
+  G.lineup[side][slotIdx] = _newP;
   closePopup();
   renderLineupSlots(side);
   toast(`✅ ${name} を${slotIdx+1}番に追加`);
 }
 </script>
 
-
-</body></html>
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js')
+      .then(r=>console.log('SW登録成功'))
+      .catch(e=>console.warn('SW登録失敗',e));
+  });
+}
+</script>
+</body>
+</html>
