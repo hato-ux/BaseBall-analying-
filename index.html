@@ -4885,15 +4885,20 @@ function sumArr(arr){return(arr||[]).reduce((a,v)=>a+v,0);}
 document.addEventListener('DOMContentLoaded',()=>{
   document.body.style.visibility='visible';
 
-  // Supabase初期化（非同期）→ 完了後にrenderHomeが呼ばれる
+  // Supabase初期化（3秒タイムアウト付き）
+  const _sbTimeout = setTimeout(()=>{ _runLocalInit(); }, 3000);
   initSupabase().then(()=>{
+    clearTimeout(_sbTimeout);
     _runLocalInit();
   }).catch(()=>{
+    clearTimeout(_sbTimeout);
     _runLocalInit();
   });
 });
 
 function _runLocalInit(){
+  if(_runLocalInit._done) return;
+  _runLocalInit._done = true;
   // 関学大附チームを初回のみ自動登録
   const KANKOGAKU_KEY = 'bpm_kankogaku_v5';
   if(!localStorage.getItem(KANKOGAKU_KEY)){
