@@ -1437,7 +1437,7 @@ function removeFromLineup(side, i){
           return true;
         });
         if(activeIdxs.length){
-          G.atBatOrder[side] = G.atBatOrder[side] % activeIdxs.length;
+          G.atBatOrder[side] = activeIdxs.length > 0 ? G.atBatOrder[side] % activeIdxs.length : 0;
         }
       }
       toast(`${p.name} を退場にしました`);
@@ -1669,7 +1669,7 @@ function renderBatterBox(){
   const _bname=document.getElementById('batter-name');if(_bname)_bname.textContent=`${p.num?'#'+p.num+' ':''}${p.name||'名前未登録'}`;
   const avg=p.ab>0?' | 打率 '+(p.h/p.ab).toFixed(3):'';
   const hand=p.throws||p.bats ? `${p.throws||'右'}投${p.bats||'右'}打 | ` : '';
-  const _binfo=document.getElementById('batter-info');if(_binfo)_binfo.textContent=`${activeIdx+1}番・${p.pos} | ${hand}${G.atBatOrder[t]+1}打席目${avg}`;
+  const _binfo=document.getElementById('batter-info');if(_binfo)_binfo.textContent=`${activeIdx+1}番・${p.pos} | ${hand}${(G.atBatOrder[t]||0)+1}打席目${avg}`;
 }
 
 function renderPitcherBox(){
@@ -1678,7 +1678,7 @@ function renderPitcherBox(){
   const _pname=document.getElementById('pitcher-name');if(_pname)_pname.textContent=`${pit.num?'#'+pit.num+' ':''}${pit.name}`;
   const era=pit.ip>0?((pit.er*9)/pit.ip).toFixed(2):'---';
   const pitHand=pit.throws ? `${pit.throws}投 | ` : '';
-  const _pstats=document.getElementById('pitcher-stats-lbl');if(_pstats)_pstats.textContent=`${pitHand}${G.pitchCount[G.fielding]}球 | ${pit.ip}回 ${pit.er}自責 ERA:${era} | ${pit.pk}K ${pit.pbb}BB`;
+  const _pstats=document.getElementById('pitcher-stats-lbl');if(_pstats)_pstats.textContent=`${pitHand}${(G.pitchCount&&G.pitchCount[G.fielding])||0}球 | ${pit.ip}回 ${pit.er}自責 ERA:${era} | ${pit.pk}K ${pit.pbb}BB`;
 }
 
 function getCurrentPitcher(){
@@ -2352,6 +2352,7 @@ function endAB(){
 
 // retired選手をスキップして現在の打者インデックスを返す
 function getActiveBatterIdx(team){
+  if(!G||!G.lineup||!G.lineup[team]) return -1;
   const lineup = G.lineup[team];
   const activeIdxs = lineup.map((p,i)=>i).filter(i=>{
     const p = lineup[i];
@@ -3976,7 +3977,7 @@ function saberBatting(p){
   const obp=pa>0?(p.h+p.bb)/pa:0,slg=p.ab>0?tb/p.ab:0;
   const ops=(obp+slg).toFixed(3);
   const woba=pa>0?(0.69*p.bb+0.89*b1+1.27*p.b2+1.62*p.b3+2.10*p.hr)/pa:0;
-  const babip=(p.ab-p.k-p.hr)>0?(p.h-p.hr)/(p.ab-p.k-p.hr):0;
+  const babipDen=p.ab-p.k-p.hr; const babip=babipDen>0?(p.h-p.hr)/(babipDen):0;
   const wraa=((woba-0.320)/1.15)*pa;
   return{ops,woba:woba.toFixed(3),babip:babip.toFixed(3),
     wraa:(wraa>=0?'+':'')+wraa.toFixed(1),
