@@ -876,7 +876,8 @@ const G = {
 function goTab(t,btn){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.tb').forEach(b=>b.classList.remove('active'));
-  document.getElementById('page-'+t).classList.add('active');
+  const _pg=document.getElementById('page-'+t);
+  if(_pg) _pg.classList.add('active');
   if(btn) btn.classList.add('active');
   if(t==='home') renderHome();
   if(t==='setup') initSetupPage();
@@ -1235,12 +1236,15 @@ function initSetupPage(){
 
 function loadTeamToBench(side){
   const sel = document.getElementById(`lu-${side}-team-sel`);
+  if(!sel) return;
   const ti = parseInt(sel.value);
   if(isNaN(ti)) return;
   const teams = loadTeams();
   const t = teams[ti];
-  document.getElementById('cfg-'+side).value = t.name;
-  _bench[side] = t.players.map(p=>({...p}));
+  if(!t) return;
+  const cfgEl = document.getElementById('cfg-'+side);
+  if(cfgEl) cfgEl.value = t.name;
+  _bench[side] = (t.players||[]).map(p=>({...p}));
   G.lineup[side] = Array(9).fill(null);
   _spSlot[side] = null;
   _swapMode = {side:null, idx:null};
@@ -3060,6 +3064,7 @@ function mergeCareer(record){
 // ═══════════════════ HISTORY ═══════════════════
 function renderHistory(){
   const games=loadGames(),el=document.getElementById('history-list');
+  if(!el) return;
   if(!games.length){el.innerHTML='<div class="card" style="color:var(--muted);text-align:center;padding:2rem">試合記録がありません</div>';return;}
   el.innerHTML=games.slice().reverse().map((g,ri)=>{
     const i=games.length-1-ri;
