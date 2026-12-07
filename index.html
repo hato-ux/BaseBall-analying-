@@ -259,7 +259,7 @@ nav::-webkit-scrollbar{display:none;}
 .pc-type-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(240,201,58,.1);}
 </style>
 </head>
-<body style="visibility:hidden">
+<body>
 <header style="height:62px;padding:0 1rem">
   <div style="display:flex;align-items:center;gap:.5rem">
     <img src="https://hato-ux.github.io/BaseBall-analying-/logo.png"
@@ -4909,7 +4909,6 @@ function sumArr(arr){return(arr||[]).reduce((a,v)=>a+v,0);}
 
 // ═══════════════════ INIT ═══════════════════
 document.addEventListener('DOMContentLoaded',()=>{
-  document.body.style.visibility='visible';
 
   // Supabase初期化（3秒タイムアウト付き）
   const _sbTimeout = setTimeout(()=>{ _runLocalInit(); }, 3000);
