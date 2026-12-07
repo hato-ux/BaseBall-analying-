@@ -673,11 +673,13 @@ function showGameSetup() {
   if(dateEl) dateEl.value = new Date().toISOString().slice(0,10);
 
   batFirst = 'away';
+  tempLineup = {home:[], away:[]};
   updateBatFirstUI();
   updateLineupLists();
 
-  homeEl.addEventListener('change', updateLineupLists);
-  awayEl.addEventListener('change', updateLineupLists);
+  // remove old listeners before adding new ones
+  homeEl.onchange = updateLineupLists;
+  awayEl.onchange = updateLineupLists;
 }
 
 function setBatFirst(side) {
@@ -691,14 +693,19 @@ function updateBatFirstUI() {
 
 let tempLineup = {home:[], away:[]};
 
-function updateLineupLists() {
+function updateLineupLists(e) {
+  // If a team changed, reset that side's lineup
+  if(e && e.target) {
+    const side = e.target.id === 'setup-home' ? 'home' : 'away';
+    tempLineup[side] = [];
+  }
   ['home','away'].forEach(side=>{
     const sel = document.getElementById('setup-'+side);
     if(!sel) return;
     const team = db.teams.find(t=>t.id===sel.value);
     const el = document.getElementById('lineup-'+side+'-list');
     if(!el) return;
-    if(!tempLineup[side].length && team) {
+    if(!tempLineup[side].length && team && team.players.length) {
       tempLineup[side] = team.players.slice(0,9).map((p,i)=>({...p, order:i+1}));
     }
     el.innerHTML = tempLineup[side].map((p,i)=>`
@@ -791,6 +798,15 @@ function startGame() {
   const homeTeam = db.teams.find(t=>t.id===homeEl.value);
   const awayTeam = db.teams.find(t=>t.id===awayEl.value);
   if(!homeTeam||!awayTeam) { toast('チームを選択してください'); return; }
+
+  // ラインナップが空ならチームの選手を自動セット
+  if(!tempLineup.home.length && homeTeam.players.length)
+    tempLineup.home = homeTeam.players.slice(0,9).map((p,i)=>({...p,order:i+1}));
+  if(!tempLineup.away.length && awayTeam.players.length)
+    tempLineup.away = awayTeam.players.slice(0,9).map((p,i)=>({...p,order:i+1}));
+  // 選手が全くなければダミーを作る
+  if(!tempLineup.home.length) tempLineup.home = Array.from({length:9},(_,i)=>({name:`${homeTeam.name}${i+1}番`,pos:'',isPitcher:i===0,order:i+1}));
+  if(!tempLineup.away.length) tempLineup.away = Array.from({length:9},(_,i)=>({name:`${awayTeam.name}${i+1}番`,pos:'',isPitcher:i===0,order:i+1}));
 
   const spHome = document.getElementById('sp-home')?.value||'';
   const spAway = document.getElementById('sp-away')?.value||'';
@@ -1446,17 +1462,20 @@ function showTeamDetail(id) {
 }
 
 function addPlayerToTeam(teamId) {
-  const name = document.getElementById('add-player-name')?.value?.trim();
-  const num  = document.getElementById('add-player-num')?.value?.trim();
-  const pos  = document.getElementById('add-player-pos')?.value?.trim();
-  if(!name) return;
+  const nameEl = document.getElementById('add-player-name');
+  const numEl  = document.getElementById('add-player-num');
+  const posEl  = document.getElementById('add-player-pos');
+  const name = nameEl?.value?.trim();
+  const num  = numEl?.value?.trim();
+  const pos  = posEl?.value?.trim();
+  if(!name) { toast('名前を入力してください'); return; }
   const team = db.teams.find(t=>t.id===teamId);
   if(!team) return;
   team.players.push({name, num, pos, isPitcher:pos==='投手'});
   saveTeams();
-  toast('追加しました');
-  closeModalForce();
-  renderTeams();
+  toast(name+' を追加しました');
+  // モーダルを更新して再表示
+  showTeamDetail(teamId);
 }
 
 function deleteTeam(id) {
