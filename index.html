@@ -809,10 +809,10 @@ async function initSupabase() {
       _sbGet('teams','main'),
       _sbGet('schedule','main')
     ]);
-    if(sbGames)  { _cacheGames   = sbGames;   localStorage.setItem(STORAGE_KEY,  JSON.stringify(sbGames));  }
-    if(sbCareer) { _cacheCareer  = sbCareer;  localStorage.setItem(CAREER_KEY,   JSON.stringify(sbCareer)); }
-    if(sbTeams)  { _cacheTeams   = sbTeams;   localStorage.setItem(TEAMS_KEY,    JSON.stringify(sbTeams));  }
-    if(sbSched)  { _cacheSchedule= sbSched;   localStorage.setItem(SCHEDULE_KEY, JSON.stringify(sbSched));  }
+    if(sbGames)  { _cacheGames   = sbGames;   try{localStorage.setItem(STORAGE_KEY,  JSON.stringify(sbGames));}catch(e){}  }
+    if(sbCareer) { _cacheCareer  = sbCareer;  try{localStorage.setItem(CAREER_KEY,   JSON.stringify(sbCareer));}catch(e){} }
+    if(sbTeams)  { _cacheTeams   = sbTeams;   try{localStorage.setItem(TEAMS_KEY,    JSON.stringify(sbTeams));}catch(e){}  }
+    if(sbSched)  { _cacheSchedule= sbSched;   try{localStorage.setItem(SCHEDULE_KEY, JSON.stringify(sbSched));}catch(e){}  }
     _sbReady = true;
     console.log('✅ Supabase接続成功');
   } catch(e) {
@@ -837,17 +837,17 @@ function loadTeams()   {
 
 function saveGames(g) {
   _cacheGames = g;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(g));
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(g)); } catch(e){ console.warn('games保存失敗(local)',e); }
   if(_sbReady) _sbSet('games', 'main', g).catch(e=>console.warn('games保存失敗',e));
 }
 function saveCareer(c) {
   _cacheCareer = c;
-  localStorage.setItem(CAREER_KEY, JSON.stringify(c));
+  try { localStorage.setItem(CAREER_KEY, JSON.stringify(c)); } catch(e){ console.warn('career保存失敗(local)',e); }
   if(_sbReady) _sbSet('career', 'main', c).catch(e=>console.warn('career保存失敗',e));
 }
 function saveTeams(t) {
   _cacheTeams = t;
-  localStorage.setItem(TEAMS_KEY, JSON.stringify(t));
+  try { localStorage.setItem(TEAMS_KEY, JSON.stringify(t)); } catch(e){ console.warn('teams保存失敗(local)',e); }
   if(_sbReady) _sbSet('teams', 'main', t).catch(e=>console.warn('teams保存失敗',e));
 }
 
@@ -901,13 +901,13 @@ function _updateSetupTeamList(){
 // ═══════════════════ HOME ═══════════════════
 function renderHome(){
   const games=loadGames();
-  document.getElementById('hs-games').textContent=games.length;
+  const _hsGames=document.getElementById('hs-games');if(_hsGames)_hsGames.textContent=games.length;
   const career=loadCareer();
-  document.getElementById('hs-players').textContent=Object.keys(career).length;
+  const _hsPlayers=document.getElementById('hs-players');if(_hsPlayers)_hsPlayers.textContent=Object.keys(career).length;
   let hr=0,h=0,ab=0;
   Object.values(career).forEach(p=>{hr+=p.hr||0;h+=p.h||0;ab+=p.ab||0;});
-  document.getElementById('hs-hr').textContent=hr;
-  document.getElementById('hs-avg').textContent=ab>0?(h/ab).toFixed(3):'---';
+  const _hsHr=document.getElementById('hs-hr');if(_hsHr)_hsHr.textContent=hr;
+  const _hsAvg=document.getElementById('hs-avg');if(_hsAvg)_hsAvg.textContent=ab>0?(h/ab).toFixed(3):'---';
   // クラウド接続状態を表示
   const sbStat = document.getElementById('sb-status');
   if(sbStat) sbStat.textContent = _sbReady ? '✅ Supabase接続中' : '⚠️ オフライン（ローカルデータを使用中）';
@@ -1021,7 +1021,7 @@ function confirmResetKankogaku(){
   ];
   teams.unshift({name:'関学大附', players:p});
   saveTeams(teams);
-  localStorage.setItem('bpm_kankogaku_v2','1');
+  try{localStorage.setItem('bpm_kankogaku_v2','1');}catch(e){}
   closePopup();
   renderTeams();
   toast('🏫 関学大附を再登録しました');
@@ -1115,7 +1115,7 @@ function _refreshRosterRows(){
       <div><button class="btn btn-ghost btn-sm" onclick="_tmpRosterRemove(${pi})" style="padding:.15rem .4rem">✕</button></div>
     </div>`;
   }).join('');
-  document.getElementById('team-roster-rows').innerHTML = rows;
+  const _trr=document.getElementById('team-roster-rows');if(_trr)_trr.innerHTML=rows;
 }
 
 
@@ -1642,13 +1642,13 @@ function renderCount(){
   for(let i=0;i<3;i++) document.getElementById('db'+i).classList.toggle('on',i<G.balls);
   for(let i=0;i<2;i++) document.getElementById('ds'+i).classList.toggle('on',i<G.strikes);
   for(let i=0;i<2;i++) document.getElementById('do'+i).classList.toggle('on',i<G.outs);
-  document.getElementById('inn-label').textContent=`${G.inning}回${G.half==='top'?'表':'裏'}　${G.teams[G.batting]}の攻撃`;
+  const _innLbl=document.getElementById('inn-label');if(_innLbl)_innLbl.textContent=`${G.inning}回${G.half==='top'?'表':'裏'}　${G.teams[G.batting]}の攻撃`;
 }
 
 function renderBases(){
   for(let i=0;i<3;i++) document.getElementById('gb'+(i+1)).classList.toggle('on',G.bases[i]!==null);
   const on=G.bases.map((b,i)=>b?['1塁','2塁','3塁'][i]:null).filter(Boolean);
-  document.getElementById('g-runners').textContent=on.join('\n');
+  const _gRun=document.getElementById('g-runners');if(_gRun)_gRun.textContent=on.join('\n');
 }
 
 function renderBatterBox(){
@@ -1665,20 +1665,20 @@ function renderBatterBox(){
     if(lp.isPitcher&&lp.isStartingPitcher&&!lp.subIn) return false;
     return true;
   });
-  const activeIdx = G.lineup[t].filter((_,i)=>i<=idx&&!G.lineup[t][i].retired).length - 1;
-  document.getElementById('batter-name').textContent=`${p.num?'#'+p.num+' ':''}${p.name||'名前未登録'}`;
+  const activeIdx = G.lineup[t].filter((_,i)=>i<=idx&&G.lineup[t][i]&&!G.lineup[t][i].retired).length - 1;
+  const _bname=document.getElementById('batter-name');if(_bname)_bname.textContent=`${p.num?'#'+p.num+' ':''}${p.name||'名前未登録'}`;
   const avg=p.ab>0?' | 打率 '+(p.h/p.ab).toFixed(3):'';
   const hand=p.throws||p.bats ? `${p.throws||'右'}投${p.bats||'右'}打 | ` : '';
-  document.getElementById('batter-info').textContent=`${activeIdx+1}番・${p.pos} | ${hand}${G.atBatOrder[t]+1}打席目${avg}`;
+  const _binfo=document.getElementById('batter-info');if(_binfo)_binfo.textContent=`${activeIdx+1}番・${p.pos} | ${hand}${G.atBatOrder[t]+1}打席目${avg}`;
 }
 
 function renderPitcherBox(){
   const pit=getCurrentPitcher();
   if(!pit){document.getElementById('pitcher-name').textContent='（投手未登録）';document.getElementById('pitcher-stats-lbl').textContent='';return;}
-  document.getElementById('pitcher-name').textContent=`${pit.num?'#'+pit.num+' ':''}${pit.name}`;
+  const _pname=document.getElementById('pitcher-name');if(_pname)_pname.textContent=`${pit.num?'#'+pit.num+' ':''}${pit.name}`;
   const era=pit.ip>0?((pit.er*9)/pit.ip).toFixed(2):'---';
   const pitHand=pit.throws ? `${pit.throws}投 | ` : '';
-  document.getElementById('pitcher-stats-lbl').textContent=`${pitHand}${G.pitchCount[G.fielding]}球 | ${pit.ip}回 ${pit.er}自責 ERA:${era} | ${pit.pk}K ${pit.pbb}BB`;
+  const _pstats=document.getElementById('pitcher-stats-lbl');if(_pstats)_pstats.textContent=`${pitHand}${G.pitchCount[G.fielding]}球 | ${pit.ip}回 ${pit.er}自責 ERA:${era} | ${pit.pk}K ${pit.pbb}BB`;
 }
 
 function getCurrentPitcher(){
@@ -4453,8 +4453,8 @@ function confirmOutType(type){
 
 function renderPitchChart(){
   if(!G.started && !G.pitchLog.length){
-    document.getElementById('pitchchart-content').innerHTML =
-      '<div class="card" style="color:var(--muted);text-align:center;padding:2rem">試合を開始するか、配球を追加してください</div>';
+    const _pcc0=document.getElementById('pitchchart-content');
+    if(_pcc0)_pcc0.innerHTML='<div class="card" style="color:var(--muted);text-align:center;padding:2rem">試合を開始するか、配球を追加してください</div>';
     return;
   }
   _updatePitchFilterSelects();
@@ -4468,8 +4468,8 @@ function renderPitchChart(){
   });
 
   if(!logs.length){
-    document.getElementById('pitchchart-content').innerHTML =
-      '<div class="card" style="color:var(--muted);text-align:center;padding:1.5rem">該当する配球記録がありません</div>';
+    const _pcc1=document.getElementById('pitchchart-content');
+    if(_pcc1)_pcc1.innerHTML='<div class="card" style="color:var(--muted);text-align:center;padding:1.5rem">該当する配球記録がありません</div>';
     return;
   }
 
@@ -4487,6 +4487,7 @@ function renderPitchChart(){
   });
 
   const el = document.getElementById('pitchchart-content');
+  if(!el)return;
   el.innerHTML = atBatGroups.map((ab,ai)=>{
     const halfLabel = ab.half==='top'?'表':'裏';
     // 集計
@@ -4881,11 +4882,27 @@ function renderLog(){
 }
 
 // ═══════════════════ POPUP / TOAST ═══════════════════
-function showPopup(html){document.getElementById('popup-inner').innerHTML=html;document.getElementById('overlay').classList.add('show');}
-function closePopup(){document.getElementById('overlay').classList.remove('show');}
-document.getElementById('overlay').addEventListener('click',e=>{if(e.target===document.getElementById('overlay'))closePopup();});
+function showPopup(html){
+  const _pi=document.getElementById('popup-inner');
+  const _ov=document.getElementById('overlay');
+  if(_pi)_pi.innerHTML=html;
+  if(_ov)_ov.classList.add('show');
+}
+function closePopup(){
+  const _ov=document.getElementById('overlay');
+  if(_ov)_ov.classList.remove('show');
+}
+(function(){
+  const _ov=document.getElementById('overlay');
+  if(_ov)_ov.addEventListener('click',e=>{if(e.target===_ov)closePopup();});
+})();
 let _tt;
-function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(_tt);_tt=setTimeout(()=>el.classList.remove('show'),2500);}
+function toast(msg){
+  const el=document.getElementById('toast');
+  if(!el)return;
+  el.textContent=msg;el.classList.add('show');
+  clearTimeout(_tt);_tt=setTimeout(()=>el.classList.remove('show'),2500);
+}
 
 // ═══════════════════ UTILS ═══════════════════
 function sumArr(arr){return(arr||[]).reduce((a,v)=>a+v,0);}
@@ -4992,7 +5009,7 @@ function _runLocalInit(){
     });
     if(added) saveTeams(currentTeams);
 
-    localStorage.setItem(KANKOGAKU_KEY, '1');
+    try{localStorage.setItem(KANKOGAKU_KEY, '1');}catch(e){}
   }
 
   renderHome();
@@ -5014,7 +5031,7 @@ function loadSchedules(){
 }
 function saveSchedules(s){
   _cacheSchedule = s;
-  localStorage.setItem(SCHEDULE_KEY, JSON.stringify(s));
+  try{localStorage.setItem(SCHEDULE_KEY, JSON.stringify(s));}catch(e){console.warn('schedule保存失敗(local)',e);}
   if(_sbReady) _sbSet('schedule','main',s).catch(e=>console.warn('schedule保存失敗',e));
 }
 
