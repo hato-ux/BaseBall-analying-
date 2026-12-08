@@ -2786,7 +2786,10 @@ function _renderPbAdv(){
       +'<div style="font-size:.72rem;color:var(--muted);margin-bottom:.35rem">'+bNames[i]+'塁: <strong>'+r+'</strong></div>'
       +'<div style="display:flex;gap:.3rem;flex-wrap:wrap">'
       +btn(key,i,'そのまま',cur);
-    for(var d=i+1;d<=3;d++) html+=btn(key,d,d===3?'本塁(得点)':bNames[d-1]+'塁',cur);
+    for(var d=i+1;d<=3;d++){
+      if(d===3) html+=btn(key,d,'本塁(得点)',cur);
+      else html+=btn(key,d,bNames[d]+'塁',cur);
+    }
     html+='</div></div>';
   });
   html+='<div style="display:flex;gap:.5rem;margin-top:.5rem">'
