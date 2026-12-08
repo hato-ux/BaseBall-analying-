@@ -11,6 +11,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>⚾ 野球 PRO MANAGER</title>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@300;400;700;900&display=swap" rel="stylesheet">
+<script>
+// inline onclick用: 本体のgoTabが定義される前に呼ばれても安全にキューイング
+var _tabQueue=null;
+function goTab(t,btn){
+  if(typeof _goTabReal==='function'){ _goTabReal(t,btn); }
+  else { _tabQueue=[t,btn]; }
+}
+</script>
 <style>
 :root{
   --bg:#0d1117;--panel:#161d2a;--panel2:#1e2a3d;--panel3:#263346;
@@ -873,7 +881,7 @@ const G = {
 };
 
 // ═══════════════════ TAB NAV ═══════════════════
-function goTab(t,btn){
+function _goTabReal(t,btn){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.tb').forEach(b=>b.classList.remove('active'));
   const _pg=document.getElementById('page-'+t);
@@ -889,6 +897,8 @@ function goTab(t,btn){
   if(t==='schedule') renderSchedule();
   if(t==='setup') _updateSetupTeamList();
 }
+// キューに積まれた呼び出しを処理
+if(window._tabQueue){ _goTabReal(_tabQueue[0],_tabQueue[1]); _tabQueue=null; }
 
 function _updateSetupTeamList(){
   const teams = loadTeams();
