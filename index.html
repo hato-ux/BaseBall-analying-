@@ -1488,22 +1488,8 @@ function movePlayer(team,i,d){
   renderLineup(team);
 }
 function renderLineup(team){
-  const el=document.getElementById('lu-'+team+'-rows');
-  el.innerHTML='';
-  G.lineup[team].forEach((p,i)=>{
-    const row=document.createElement('div');
-    row.className='lu-row';
-    row.innerHTML=`
-      <div class="order-n">${i+1}</div>
-      <div><input class="mi" type="text" placeholder="00" value="${p.num||''}" oninput="G.lineup['${team}'][${i}].num=this.value" style="width:32px;text-align:center"></div>
-      <div><input class="mi" type="text" placeholder="選手名" value="${p.name||''}" oninput="G.lineup['${team}'][${i}].name=this.value"></div>
-      <div><select class="ms" onchange="G.lineup['${team}'][${i}].pos=this.value">${POSITIONS.map(pp=>`<option value="${pp}"${pp===p.pos?' selected':''}>${pp}</option>`).join('')}</select></div>
-      <div style="text-align:center"><input type="checkbox"${p.isPitcher?' checked':''} onchange="G.lineup['${team}'][${i}].isPitcher=this.checked"></div>
-      <div><button class="btn btn-ghost btn-sm" onclick="movePlayer('${team}',${i},-1)" style="padding:.15rem .4rem">↑</button></div>
-      <div><button class="btn btn-ghost btn-sm" onclick="removePlayer('${team}',${i})" style="padding:.15rem .4rem">✕</button></div>
-    `;
-    el.appendChild(row);
-  });
+  // renderLineupSlots に統合済み
+  renderLineupSlots(team);
 }
 function fillSample(team){
   const src=team==='home'
