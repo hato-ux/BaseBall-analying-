@@ -308,7 +308,7 @@ nav::-webkit-scrollbar{display:none;}
     </div>
     <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem">
       <button class="btn btn-b" onclick="migrateToSupabase()">⬆️ ローカルデータをクラウドに移行</button>
-      <button class="btn" onclick="initSupabase().then(()=>toast('✅ 最新データを取得しました'))">🔄 クラウドから最新データを取得</button>
+      <button class="btn" onclick="initSupabase().then(function(){toast('✅ 最新データを取得しました')})">🔄 クラウドから最新データを取得</button>
     </div>
     <div id="sb-status" style="font-size:.65rem;color:var(--muted)"></div>
   </div>
@@ -2384,8 +2384,9 @@ function checkInningEnd(){
   G.outs=0;G.balls=0;G.strikes=0;G.bases=[null,null,null];
   if(G.half==='top'){
     G.half='bot';
-    G.batting=G.batting==='home'?'away':'home';
-    G.fielding=G.batting==='home'?'away':'home';
+    const newBat=G.batting==='home'?'away':'home';
+    G.batting=newBat;
+    G.fielding=newBat==='home'?'away':'home';
   } else {
     G.half='top';G.inning++;
     G.batting=G.batFirst;
@@ -3077,7 +3078,7 @@ function renderHistory(){
       <div style="text-align:right"><div style="font-size:.7rem;color:var(--muted)">${g.date||'日付不明'}</div>
         ${g.gameType?`<div style="font-size:.65rem;background:rgba(181,123,255,.15);border:1px solid var(--purple);color:var(--purple);border-radius:4px;padding:.1rem .4rem;display:inline-block;margin-top:.2rem">${g.gameType}</div>`:''}
         <div class="gc-result ${res}" style="margin-top:.3rem">${rt}</div>
-        <button class="btn btn-r btn-sm" style="margin-top:.4rem" onclick="event.stopPropagation();deleteGame(${i})">削除</button>
+        <button class="btn btn-r btn-sm" style="margin-top:.4rem" onclick="(function(e){e.stopPropagation();deleteGame(${i});})(event)">削除</button>
       </div>
     </div>`;
   }).join('');
@@ -5094,8 +5095,8 @@ function renderSchedule(){
           <div style="font-size:.62rem;color:${tc};margin-top:.1rem">${tl}</div>
         </div>
         <div style="display:flex;gap:.25rem;flex-shrink:0">
-          <button onclick="event.stopPropagation();editScheduleItem('${s.date}','${esc}')" style="padding:.22rem .45rem;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:.68rem;cursor:pointer">✏️</button>
-          <button onclick="event.stopPropagation();deleteScheduleItem('${s.date}','${esc}')" style="padding:.22rem .45rem;border-radius:6px;border:1px solid var(--border);background:transparent;color:#ff4d4d;font-size:.68rem;cursor:pointer">🗑</button>
+          <button onclick="(function(e){e.stopPropagation();editScheduleItem('${s.date}','${esc}');})(event)" style="padding:.22rem .45rem;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:.68rem;cursor:pointer">✏️</button>
+          <button onclick="(function(e){e.stopPropagation();deleteScheduleItem('${s.date}','${esc}');})(event)" style="padding:.22rem .45rem;border-radius:6px;border:1px solid var(--border);background:transparent;color:#ff4d4d;font-size:.68rem;cursor:pointer">🗑</button>
         </div>
       </div>`;
     }).join('');
@@ -6633,13 +6634,6 @@ function execDirectAdd(side, slotIdx){
 // iOS PWA タッチ対応: cursor:pointer がない要素でonclickが発火しない問題を解消
 document.addEventListener('touchstart', function(){}, {passive:true});
 
-// エラー検出（デバッグ用）
-window.onerror = function(msg, src, line){
-  const d = document.createElement('div');
-  d.style.cssText = 'position:fixed;bottom:0;left:0;right:0;background:#ff0;color:#000;padding:8px;font-size:11px;z-index:9999;word-break:break-all';
-  d.textContent = '❌ ' + msg + ' (L:' + line + ')';
-  document.body.appendChild(d);
-};
 
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{
