@@ -4268,6 +4268,10 @@ function _recordPitch(zone, type, result){
   G.pitchLog.push(entry);
   _atBatPitches.push(entry);
   G.pitchCount[G.fielding]++;
+  // 球速を1球ごとにリセット
+  _inlineSpeed = null;
+  const speedSel2 = document.getElementById('speed-select');
+  if(speedSel2) speedSel2.value = '';
   renderPitcherBox();
   renderInlineZone();
 }
@@ -4286,6 +4290,7 @@ function processBall(){
   renderCount();
   renderPitcherBox();
   renderInlineZone();
+  _checkRunnerAction();
 }
 
 function processStrike(isFoul){
@@ -4302,6 +4307,121 @@ function processStrike(isFoul){
   renderCount();
   renderPitcherBox();
   renderInlineZone();
+  _checkRunnerAction();
+}
+
+// 投球後にランナーがいる場合の確認ポップアップ
+function _checkRunnerAction(){
+  if(!G.bases.some(b=>b!==null)) return;
+  const runnerNames = G.bases.map((b,i)=>{
+    if(!b) return null;
+    const baseLabel = ['一塁','二塁','三塁'][i];
+    return `${baseLabel}: ${b}`;
+  }).filter(Boolean);
+  const overlay = document.createElement('div');
+  overlay.id = 'runner-action-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:3000;display:flex;align-items:flex-end;justify-content:center;padding-bottom:env(safe-area-inset-bottom)';
+  overlay.innerHTML = `
+    <div style="background:var(--panel);border-radius:16px 16px 0 0;padding:1.2rem 1rem 1.5rem;width:100%;max-width:480px;box-shadow:0 -4px 24px rgba(0,0,0,.4)">
+      <div style="font-size:.82rem;color:var(--muted);margin-bottom:.5rem">🏃 ランナー</div>
+      <div style="font-size:.88rem;color:var(--fg);font-weight:600;margin-bottom:1rem">${runnerNames.join('　')}</div>
+      <div style="font-size:.95rem;font-weight:700;color:var(--fg);margin-bottom:1rem">ランナーは動きましたか？</div>
+      <div style="display:flex;flex-direction:column;gap:.5rem">
+        <button onclick="_runnerSteal()" style="padding:.75rem;border-radius:10px;border:none;background:var(--accent);color:#000;font-size:.88rem;font-weight:700;cursor:pointer">盗塁・ランエンドヒット（進塁）</button>
+        <button onclick="_runnerPickoff()" style="padding:.75rem;border-radius:10px;border:none;background:rgba(255,77,77,.15);border:1px solid #ff4d4d;color:#ff4d4d;font-size:.88rem;font-weight:700;cursor:pointer">牽制・盗塁刺（アウト）</button>
+        <button onclick="_runnerNoAction()" style="padding:.75rem;border-radius:10px;border:none;background:var(--panel2);color:var(--muted);font-size:.88rem;cursor:pointer">動かなかった（そのまま）</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+}
+
+function _closeRunnerActionOverlay(){
+  const el = document.getElementById('runner-action-overlay');
+  if(el) el.remove();
+}
+
+function _runnerNoAction(){
+  _closeRunnerActionOverlay();
+}
+
+function _runnerSteal(){
+  _closeRunnerActionOverlay();
+  // 1人以上ランナーがいる塁を選んで進塁させる
+  const runners = G.bases.map((b,i)=>({name:b,base:i})).filter(r=>r.name!==null);
+  if(runners.length===0) return;
+  // 複数ランナーいる場合は全員選択肢を出す
+  const overlay = document.createElement('div');
+  overlay.id = 'steal-select-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:3001;display:flex;align-items:flex-end;justify-content:center;padding-bottom:env(safe-area-inset-bottom)';
+  const baseLabels = ['一塁','二塁','三塁'];
+  const runnerBtns = runners.map(r=>`
+    <button onclick="_execSteal(${r.base})" style="padding:.7rem;border-radius:10px;border:1px solid var(--accent);background:rgba(var(--accent-rgb),.1);color:var(--accent);font-size:.88rem;font-weight:600;cursor:pointer">${baseLabels[r.base]}(${r.name}) → 進塁</button>
+  `).join('');
+  overlay.innerHTML = `
+    <div style="background:var(--panel);border-radius:16px 16px 0 0;padding:1.2rem 1rem 1.5rem;width:100%;max-width:480px">
+      <div style="font-size:.95rem;font-weight:700;color:var(--fg);margin-bottom:1rem">誰が進塁しましたか？</div>
+      <div style="display:flex;flex-direction:column;gap:.5rem">
+        ${runnerBtns}
+        <button onclick="document.getElementById('steal-select-overlay').remove()" style="padding:.6rem;border-radius:10px;border:none;background:var(--panel2);color:var(--muted);font-size:.82rem;cursor:pointer">キャンセル</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+}
+
+function _execSteal(fromBase){
+  const el = document.getElementById('steal-select-overlay');
+  if(el) el.remove();
+  saveHistory();
+  const runner = G.bases[fromBase];
+  if(!runner) return;
+  G.bases[fromBase] = null;
+  if(fromBase+1 >= 3){
+    // 本塁→得点
+    addRun(G.batting, runner, false);
+    pushLog(`${G.inning}回${G.half==='top'?'表':'裏'}`, `盗塁 ${runner} 生還`, 'run');
+  } else {
+    G.bases[fromBase+1] = runner;
+    const baseLabels = ['一塁','二塁','三塁'];
+    pushLog(`${G.inning}回${G.half==='top'?'表':'裏'}`, `盗塁 ${runner} ${baseLabels[fromBase+1]}`, 'b');
+  }
+  renderGameUI();
+}
+
+function _runnerPickoff(){
+  _closeRunnerActionOverlay();
+  // ランナー選択してアウト
+  const runners = G.bases.map((b,i)=>({name:b,base:i})).filter(r=>r.name!==null);
+  if(runners.length===0) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'pickoff-select-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:3001;display:flex;align-items:flex-end;justify-content:center;padding-bottom:env(safe-area-inset-bottom)';
+  const baseLabels = ['一塁','二塁','三塁'];
+  const runnerBtns = runners.map(r=>`
+    <button onclick="_execPickoff(${r.base})" style="padding:.7rem;border-radius:10px;border:1px solid #ff4d4d;background:rgba(255,77,77,.1);color:#ff4d4d;font-size:.88rem;font-weight:600;cursor:pointer">${baseLabels[r.base]}(${r.name}) アウト</button>
+  `).join('');
+  overlay.innerHTML = `
+    <div style="background:var(--panel);border-radius:16px 16px 0 0;padding:1.2rem 1rem 1.5rem;width:100%;max-width:480px">
+      <div style="font-size:.95rem;font-weight:700;color:var(--fg);margin-bottom:1rem">誰がアウトになりましたか？</div>
+      <div style="display:flex;flex-direction:column;gap:.5rem">
+        ${runnerBtns}
+        <button onclick="document.getElementById('pickoff-select-overlay').remove()" style="padding:.6rem;border-radius:10px;border:none;background:var(--panel2);color:var(--muted);font-size:.82rem;cursor:pointer">キャンセル</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+}
+
+function _execPickoff(fromBase){
+  const el = document.getElementById('pickoff-select-overlay');
+  if(el) el.remove();
+  saveHistory();
+  const runner = G.bases[fromBase];
+  if(!runner) return;
+  G.bases[fromBase] = null;
+  G.outs++;
+  const baseLabels = ['一塁','二塁','三塁'];
+  pushLog(`${G.inning}回${G.half==='top'?'表':'裏'}`, `牽制/盗塁刺 ${runner} アウト(${baseLabels[fromBase]})`, 'out');
+  checkInningEnd();
+  renderGameUI();
 }
 
 // 守備位置（どこに飛んだか）選択用
