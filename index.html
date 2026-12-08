@@ -1741,8 +1741,9 @@ function renderInlinePlayBtns(){
 function inlinePlay(f){
   if(!G.started||G.gameOver) return;
   if(f==='steal')      { showStealPopup(); return; }
-  if(f==='passball')   { handleResult('passball'); return; }
-  if(f==='wildpitch')  { handleResult('passball'); return; }
+  if(f==='passball')   { showPassballAdvPopup('捕逸'); return; }
+  if(f==='wildpitch')  { showPassballAdvPopup('暴投'); return; }
+  if(f==='balk')       { showBalkPopup(); return; }
   if(f==='pickoff')    { showPickoffPopup(); return; }
   if(f==='pinchrun')    { showPinchRunPopup(); return; }
   if(f==='hbp')         { handleResult('hbp'); return; }
@@ -1753,6 +1754,77 @@ function inlinePlay(f){
   if(f==='uncaughtK')   { showUncaughtKPopup(); return; }
   if(f==='iff')         { execIFF(); return; }
   handleResult(f);
+}
+
+// ── 捕逸・暴投（ランナー進塁選択）──
+function showPassballAdvPopup(label){
+  const runners = G.bases.map((r,i)=>r?{name:r,base:i}:null).filter(Boolean);
+  const bNames=['一','二','三'];
+  const emoji = label==='捕逸'?'🤲':'🌀';
+  let html=`<h3>${emoji} ${label}</h3><p style="font-size:.76rem;color:var(--muted);margin-bottom:.8rem">進塁した走者を選択（複数可）</p>`;
+  if(!runners.length){
+    html+=`<p style="color:var(--muted);font-size:.82rem">走者なし</p>
+           <button class="btn btn-ghost" style="width:100%;margin-top:.4rem" onclick="closePopup()">閉じる</button>`;
+    showPopup(html); return;
+  }
+  runners.forEach(r=>{
+    html+=`<div style="margin-bottom:.5rem;padding:.5rem;background:var(--panel2);border-radius:8px">
+      <div style="font-size:.8rem;font-weight:700;margin-bottom:.4rem">${bNames[r.base]}塁 ${r.name}</div>
+      <div style="display:flex;gap:.3rem;flex-wrap:wrap">`;
+    for(let d=r.base+1;d<=3;d++){
+      const lbl=d===3?'本塁(得点)':bNames[d]+'塁';
+      html+=`<button class="btn btn-b btn-sm" onclick="execPassballAdv(${r.base},${d},'${label}')">${lbl}へ</button>`;
+    }
+    html+=`</div></div>`;
+  });
+  html+=`<button class="btn btn-ghost" style="width:100%;margin-top:.4rem" onclick="closePopup()">キャンセル</button>`;
+  showPopup(html);
+}
+function execPassballAdv(fromBase,toBase,label){
+  saveHistory();
+  const runner=G.bases[fromBase];
+  if(!runner)return;
+  const inn=`${G.inning}回${G.half==='top'?'表':'裏'}`;
+  const bNames=['一','二','三'];
+  const emoji=label==='捕逸'?'🤲':'🌀';
+  G.bases[fromBase]=null;
+  if(toBase>=3){ addRun(G.batting,runner,false); pushLog(inn,`${emoji}${label} ${runner} 生還`,'run'); }
+  else { G.bases[toBase]=runner; pushLog(inn,`${emoji}${label} ${runner} ${bNames[toBase]}塁へ`,'sp'); }
+  // ポップアップは閉じずに再描画（複数ランナー続けて処理できるように）
+  showPassballAdvPopup(label);
+  renderGameUI();
+}
+
+// ── ボーク（全走者1つ進塁）──
+function showBalkPopup(){
+  const runners=G.bases.map((r,i)=>r?{name:r,base:i}:null).filter(Boolean);
+  if(!runners.length){toast('走者がいません');return;}
+  const bNames=['一','二','三'];
+  const inn=`${G.inning}回${G.half==='top'?'表':'裏'}`;
+  // 確認ポップアップ
+  const runnerStr=runners.map(r=>`${bNames[r.base]}塁:${r.name}`).join(' ');
+  showPopup(`<h3>🚫 ボーク</h3>
+    <p style="font-size:.8rem;color:var(--muted);margin-bottom:.8rem">全走者が1つ進塁します</p>
+    <p style="font-size:.82rem;margin-bottom:1rem">${runnerStr}</p>
+    <button class="btn btn-b" style="width:100%;margin-bottom:.4rem" onclick="execBalk()">✅ 進塁を確定</button>
+    <button class="btn btn-ghost" style="width:100%" onclick="closePopup()">キャンセル</button>`);
+}
+function execBalk(){
+  closePopup();
+  saveHistory();
+  const inn=`${G.inning}回${G.half==='top'?'表':'裏'}`;
+  const bNames=['一','二','三'];
+  const nb=[null,null,null];
+  let runs=0;
+  for(let i=2;i>=0;i--){
+    if(G.bases[i]){
+      if(i+1>=3){ runs++; addRun(G.batting,G.bases[i],false); pushLog(inn,`🚫ボーク ${G.bases[i]} 生還`,'run'); }
+      else { nb[i+1]=G.bases[i]; }
+    }
+  }
+  G.bases=nb;
+  if(runs===0) pushLog(inn,'🚫 ボーク（全走者1つ進塁）','sp');
+  renderGameUI();
 }
 
 // ── 牽制エラー（進塁）──
@@ -4344,59 +4416,47 @@ function tapZone(zone){
   }
 }
 
+const _ZONE_TAP_RESULTS = [
+  {id:'called',    label:'見逃し',   mark:'●', color:'#4da6ff'},
+  {id:'swing',     label:'空振り',   mark:'×', color:'#ff4d4d'},
+  {id:'foul',      label:'ファール', mark:'◆', color:'#f0c93a'},
+  {id:'bunt_sac',  label:'送りバント',mark:'🏏', color:'#88cc88'},
+  {id:'bunt_safe', label:'セーフティ',mark:'🏏', color:'#44cc77'},
+  {id:'squeeze',   label:'スクイズ', mark:'🏏', color:'#ffaa44'},
+  {id:'safe_sq',   label:'セーフティスクイズ',mark:'🏏', color:'#ff8c00'},
+  {id:'bunt_miss', label:'バント空振り',mark:'✕', color:'#ff4d4d'},
+  {id:'bunt_foul', label:'バントファール',mark:'◆', color:'#f0c93a'},
+  {id:'hit',       label:'安打',     mark:'★', color:'#44cc77'},
+  {id:'out',       label:'凡打',     mark:'▲', color:'#aaa'},
+  {id:'hr',        label:'本塁打',   mark:'🔥', color:'#ff8c00'},
+  {id:'ball',      label:'ボール',   mark:'○', color:'#888'},
+  {id:'hbp',       label:'死球',     mark:'🤕', color:'#ff8c42'},
+];
+
+function _buildResultPopupHTML(zone, zoneLabel, ptLabel, ptColor){
+  const main = _ZONE_TAP_RESULTS.filter(r=>!r.id.startsWith('bunt_')&&r.id!=='squeeze'&&r.id!=='safe_sq');
+  const bunts = _ZONE_TAP_RESULTS.filter(r=>r.id.startsWith('bunt_')||r.id==='squeeze'||r.id==='safe_sq');
+  const btn = r => `<button onclick="confirmZoneTap(${zone},'${r.id}')" style="padding:.5rem .4rem;border-radius:8px;border:1px solid ${r.color};background:rgba(0,0,0,.2);color:${r.color};font-size:.72rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:.15rem;min-width:48px">
+    <span style="font-size:.9rem">${r.mark}</span><span>${r.label}</span></button>`;
+  return `<div style="text-align:center;margin-bottom:.5rem">
+      <span style="font-size:.7rem;color:var(--muted)">${zoneLabel} ｜ </span>
+      <span style="font-size:.7rem;color:${ptColor}">${ptLabel}</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.35rem;margin-bottom:.4rem">${main.map(btn).join('')}</div>
+    <div style="font-size:.65rem;color:var(--muted);margin:.3rem 0 .25rem">── バント ──</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.35rem;margin-bottom:.5rem">${bunts.map(btn).join('')}</div>
+    <button class="btn btn-ghost" style="width:100%;font-size:.75rem" onclick="closePopup()">キャンセル</button>`;
+}
+
 function _showBallZoneTapResultPopup(zone){
   const pt = PITCH_TYPES.find(t=>t.id===_inlinePitchType);
-  const RESULTS = [
-    {id:'called', label:'見逃し',  mark:'●', color:'#4da6ff'},
-    {id:'swing',  label:'空振り',  mark:'×', color:'#ff4d4d'},
-    {id:'foul',   label:'ファール',mark:'◆', color:'#f0c93a'},
-    {id:'hit',    label:'安打',    mark:'★', color:'#44cc77'},
-    {id:'out',    label:'凡打',    mark:'▲', color:'#aaa'},
-    {id:'hr',     label:'本塁打',  mark:'🔥', color:'#ff8c00'},
-    {id:'ball',   label:'ボール',  mark:'○', color:'#888'},
-    {id:'hbp',    label:'死球',    mark:'🤕', color:'#ff8c42'},
-  ];
-  const btns = RESULTS.map(r=>
-    `<button onclick="confirmZoneTap(${zone},'${r.id}')" style="padding:.5rem .4rem;border-radius:8px;border:1px solid ${r.color};background:rgba(0,0,0,.2);color:${r.color};font-size:.78rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:.15rem;min-width:52px">
-      <span style="font-size:1rem">${r.mark}</span>
-      <span>${r.label}</span>
-    </button>`
-  ).join('');
-  showPopup(`<div style="text-align:center;margin-bottom:.6rem">
-      <span style="font-size:.7rem;color:var(--muted)">ボールゾーン ｜ </span>
-      <span style="font-size:.7rem;color:${pt?.color||'#fff'}">${pt?.label||''}</span>
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem;margin-bottom:.5rem">${btns}</div>
-    <button class="btn btn-ghost" style="width:100%;font-size:.75rem" onclick="closePopup()">キャンセル</button>`);
+  showPopup(_buildResultPopupHTML(zone,'ボールゾーン',pt?.label||'',pt?.color||'#fff'));
 }
 
 function _showZoneTapResultPopup(zone){
-  const STRIKE_RESULTS = [
-    {id:'called', label:'見逃し',  mark:'●', color:'#4da6ff'},
-    {id:'swing',  label:'空振り',  mark:'×', color:'#ff4d4d'},
-    {id:'foul',   label:'ファール',mark:'◆', color:'#f0c93a'},
-    {id:'hit',    label:'安打',    mark:'★', color:'#44cc77'},
-    {id:'out',    label:'凡打',    mark:'▲', color:'#aaa'},
-    {id:'hr',     label:'本塁打',  mark:'🔥', color:'#ff8c00'},
-    {id:'ball',   label:'ボール',  mark:'○', color:'#888'},
-    {id:'hbp',    label:'死球',    mark:'🤕', color:'#ff8c42'},
-  ];
-  const zl = STRIKE_LABELS[zone]||'ストライク';
   const pt = PITCH_TYPES.find(t=>t.id===_inlinePitchType);
-
-  const btns = STRIKE_RESULTS.map(r=>
-    `<button onclick="confirmZoneTap(${zone},'${r.id}')" style="padding:.5rem .4rem;border-radius:8px;border:1px solid ${r.color};background:rgba(0,0,0,.2);color:${r.color};font-size:.78rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:.15rem;min-width:52px">
-      <span style="font-size:1rem">${r.mark}</span>
-      <span>${r.label}</span>
-    </button>`
-  ).join('');
-
-  showPopup(`<div style="text-align:center;margin-bottom:.6rem">
-      <span style="font-size:.7rem;color:var(--muted)">${zl} ｜ </span>
-      <span style="font-size:.7rem;color:${pt?.color||'#fff'}">${pt?.label||''}</span>
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem;margin-bottom:.5rem">${btns}</div>
-    <button class="btn btn-ghost" style="width:100%;font-size:.75rem" onclick="closePopup()">キャンセル</button>`);
+  const zl = STRIKE_LABELS[zone]||'ストライク';
+  showPopup(_buildResultPopupHTML(zone, zl, pt?.label||'', pt?.color||'#fff'));
 }
 
 function confirmZoneTap(zone, resultId){
@@ -4408,6 +4468,24 @@ function confirmZoneTap(zone, resultId){
     processStrike(false);
   } else if(resultId === 'foul'){
     processStrike(true);
+  } else if(resultId === 'bunt_miss'){
+    // バント空振り → ストライク
+    processStrike(false);
+  } else if(resultId === 'bunt_foul'){
+    // バントファール → 通常ファールと同じ（2Kなら三振）
+    if(G.strikes >= 2){ processStrike(false); } else { processStrike(true); }
+  } else if(resultId === 'bunt_sac'){
+    // 送りバント → 凡打扱い（アウト）+ ランナー進塁確認
+    showBuntResultPopup('送りバント');
+  } else if(resultId === 'bunt_safe'){
+    // セーフティバント → 安打扱い
+    showBuntResultPopup('セーフティバント');
+  } else if(resultId === 'squeeze'){
+    // スクイズ → 凡打扱い + 三塁ランナー生還
+    showBuntResultPopup('スクイズ');
+  } else if(resultId === 'safe_sq'){
+    // セーフティスクイズ → ランナー状況確認
+    showBuntResultPopup('セーフティスクイズ');
   } else if(resultId === 'hit'){
     showHitPopup(zone);
   } else if(resultId === 'single'){
@@ -4426,6 +4504,105 @@ function confirmZoneTap(zone, resultId){
     renderInlineZone();
   } else if(resultId === 'out'){
     showGroundFlyPopup(zone);
+  }
+}
+
+// バント結果ポップアップ
+function showBuntResultPopup(buntType){
+  const team = G.batting;
+  const idx = getActiveBatterIdx(team);
+  const batter = G.lineup[team][idx];
+  const bn = batter ? (batter.name||'打者') : '打者';
+  const inn = `${G.inning}回${G.half==='top'?'表':'裏'}`;
+  const hasRunner = G.bases.some(b=>b!==null);
+  const bNames = ['一','二','三'];
+
+  // ランナー情報
+  const runnerInfo = G.bases.map((r,i)=>r?`${bNames[i]}塁:${r}`:'').filter(Boolean).join(' ');
+
+  if(buntType==='送りバント'){
+    // アウト確定 + ランナー全員1つ進塁
+    saveHistory();
+    if(batter) batter.ab++;
+    G.outs++;
+    trackPitcher('out');
+    // ランナー進塁
+    const nb=[null,null,null];
+    let scored=0;
+    for(let i=2;i>=0;i--){
+      if(G.bases[i]){
+        if(i+1>=3){ scored++; addRun(team,G.bases[i],false); }
+        else nb[i+1]=G.bases[i];
+      }
+    }
+    G.bases=nb;
+    G.atBatOrder[team]++; _atBatPitches=[]; G.balls=0; G.strikes=0;
+    pushLog(inn,`🏏 送りバント ${bn} アウト${scored?` (${scored}点)`:''}${runnerInfo?' ['+runnerInfo+']':''}`, 'out');
+    checkInningEnd(); renderGameUI();
+  } else if(buntType==='セーフティバント'){
+    // 安打扱い → 通常ヒットポップアップで処理
+    showHitPopup(null);
+    // ログだけ補足
+    pushLog(inn,`🏏 セーフティバント ${bn}`, 'h');
+  } else if(buntType==='スクイズ'){
+    // 三塁ランナーがいれば生還、打者アウト
+    saveHistory();
+    if(batter) batter.ab++;
+    G.outs++;
+    trackPitcher('out');
+    if(G.bases[2]){ addRun(team,G.bases[2],false); G.bases[2]=null; }
+    // 一・二塁ランナーを1つ進める
+    const nb2=[null,null,null];
+    for(let i=1;i>=0;i--){ if(G.bases[i]){ nb2[i+1]=G.bases[i]; } }
+    G.bases=nb2;
+    G.atBatOrder[team]++; _atBatPitches=[]; G.balls=0; G.strikes=0;
+    pushLog(inn,`🏏 スクイズ ${bn} アウト（三塁ランナー生還）`,'out');
+    checkInningEnd(); renderGameUI();
+  } else if(buntType==='セーフティスクイズ'){
+    // 状況に応じて選択
+    const has3rd = !!G.bases[2];
+    let html=`<h3>🏏 セーフティスクイズ</h3><p style="font-size:.76rem;color:var(--muted);margin-bottom:.8rem">${bn} のセーフティスクイズ</p>`;
+    if(has3rd){
+      html+=`<button class="btn btn-b" style="width:100%;margin-bottom:.4rem" onclick="execSafeSqueeze('score')">✅ 三塁ランナー生還（打者セーフ）</button>
+             <button class="btn btn-r" style="width:100%;margin-bottom:.4rem" onclick="execSafeSqueeze('out')">❌ 打者アウト（三塁ランナー帰れず）</button>`;
+    } else {
+      html+=`<button class="btn btn-b" style="width:100%;margin-bottom:.4rem" onclick="execSafeSqueeze('noscore')">✅ 打者セーフ（進塁確認）</button>
+             <button class="btn btn-r" style="width:100%;margin-bottom:.4rem" onclick="execSafeSqueeze('out')">❌ 打者アウト</button>`;
+    }
+    html+=`<button class="btn btn-ghost" style="width:100%;margin-top:.2rem" onclick="closePopup()">キャンセル</button>`;
+    showPopup(html);
+  }
+}
+
+function execSafeSqueeze(result){
+  closePopup();
+  saveHistory();
+  const team=G.batting;
+  const idx=getActiveBatterIdx(team);
+  const batter=G.lineup[team][idx];
+  const bn=batter?(batter.name||'打者'):'打者';
+  const inn=`${G.inning}回${G.half==='top'?'表':'裏'}`;
+  if(result==='score'){
+    // 打者セーフ（1塁へ）、三塁ランナー生還
+    if(batter) batter.ab++;
+    if(G.bases[2]){ addRun(team,G.bases[2],false); G.bases[2]=null; }
+    // 1〜2塁ランナー進塁
+    const nb=[null,null,null];
+    if(G.bases[1]) nb[2]=G.bases[1];
+    nb[0]=bn;
+    G.bases=nb;
+    G.atBatOrder[team]++; _atBatPitches=[]; G.balls=0; G.strikes=0;
+    pushLog(inn,`🏏 セーフティスクイズ ${bn} 出塁・三塁ランナー生還`,'h');
+    renderGameUI();
+  } else if(result==='out'){
+    if(batter) batter.ab++;
+    G.outs++; trackPitcher('out');
+    G.atBatOrder[team]++; _atBatPitches=[]; G.balls=0; G.strikes=0;
+    pushLog(inn,`🏏 セーフティスクイズ ${bn} アウト`,'out');
+    checkInningEnd(); renderGameUI();
+  } else {
+    // noscore: 打者セーフ（進塁選択）
+    showHitPopup(null);
   }
 }
 
@@ -4484,29 +4661,49 @@ function processStrike(isFoul){
   _checkRunnerAction();
 }
 
-// 投球後にランナーがいる場合の確認ポップアップ
+// 投球後にランナーがいる場合の確認ポップアップ（PLAYボタン表示）
 function _checkRunnerAction(){
   if(!G.bases.some(b=>b!==null)) return;
   const runnerNames = G.bases.map((b,i)=>{
     if(!b) return null;
-    const baseLabel = ['一塁','二塁','三塁'][i];
-    return `${baseLabel}: ${b}`;
+    return `${['一','二','三'][i]}塁: ${b}`;
   }).filter(Boolean);
+
+  const plays = [
+    {l:'🏃 盗塁・進塁',   f:'steal',      color:'var(--accent)',  text:'#000'},
+    {l:'💨 牽制アウト',   f:'pickoff',    color:'rgba(255,77,77,.15)', border:'#ff4d4d', text:'#ff4d4d'},
+    {l:'💨❗牽制エラー',  f:'pickoffErr', color:'rgba(255,165,0,.15)', border:'#ffa500', text:'#ffa500'},
+    {l:'✂️ 挟殺',        f:'rundown',    color:'var(--panel2)',  text:'var(--text)'},
+    {l:'🦶 走塁妨害',    f:'obstruction',color:'var(--panel2)',  text:'var(--text)'},
+  ];
+
   const overlay = document.createElement('div');
   overlay.id = 'runner-action-overlay';
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:3000;display:flex;align-items:flex-end;justify-content:center;padding-bottom:env(safe-area-inset-bottom)';
+
+  const playBtns = plays.map(p=>`
+    <button onclick="_runnerActionPlay('${p.f}')" style="padding:.65rem;border-radius:10px;border:1px solid ${p.border||'transparent'};background:${p.color};color:${p.text};font-size:.82rem;font-weight:600;cursor:pointer;text-align:left">${p.l}</button>
+  `).join('');
+
   overlay.innerHTML = `
     <div style="background:var(--panel);border-radius:16px 16px 0 0;padding:1.2rem 1rem 1.5rem;width:100%;max-width:480px;box-shadow:0 -4px 24px rgba(0,0,0,.4)">
-      <div style="font-size:.82rem;color:var(--muted);margin-bottom:.5rem">🏃 ランナー</div>
-      <div style="font-size:.88rem;color:var(--fg);font-weight:600;margin-bottom:1rem">${runnerNames.join('　')}</div>
-      <div style="font-size:.95rem;font-weight:700;color:var(--fg);margin-bottom:1rem">ランナーは動きましたか？</div>
-      <div style="display:flex;flex-direction:column;gap:.5rem">
-        <button onclick="_runnerSteal()" style="padding:.75rem;border-radius:10px;border:none;background:var(--accent);color:#000;font-size:.88rem;font-weight:700;cursor:pointer">盗塁・ランエンドヒット（進塁）</button>
-        <button onclick="_runnerPickoff()" style="padding:.75rem;border-radius:10px;border:none;background:rgba(255,77,77,.15);border:1px solid #ff4d4d;color:#ff4d4d;font-size:.88rem;font-weight:700;cursor:pointer">牽制・盗塁刺（アウト）</button>
-        <button onclick="_runnerNoAction()" style="padding:.75rem;border-radius:10px;border:none;background:var(--panel2);color:var(--muted);font-size:.88rem;cursor:pointer">動かなかった（そのまま）</button>
+      <div style="font-size:.78rem;color:var(--muted);margin-bottom:.3rem">🏃 ${runnerNames.join('　')}</div>
+      <div style="font-size:.92rem;font-weight:700;color:var(--fg);margin-bottom:.8rem">プレーはありましたか？</div>
+      <div style="display:flex;flex-direction:column;gap:.4rem">
+        ${playBtns}
+        <button onclick="_runnerNoAction()" style="padding:.65rem;border-radius:10px;border:none;background:var(--panel2);color:var(--muted);font-size:.82rem;cursor:pointer">なし（そのまま）</button>
       </div>
     </div>`;
   document.body.appendChild(overlay);
+}
+
+function _runnerActionPlay(f){
+  _closeRunnerActionOverlay();
+  if(f==='steal')       { _runnerSteal(); return; }
+  if(f==='pickoff')     { _runnerPickoff(); return; }
+  if(f==='pickoffErr')  { showPickoffErrorPopup(); return; }
+  if(f==='rundown')     { showRundownPopup(); return; }
+  if(f==='obstruction') { showObstructionPopup(); return; }
 }
 
 function _closeRunnerActionOverlay(){
