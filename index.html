@@ -4635,6 +4635,30 @@ function _recordPitch(zone, type, result){
   if(speedSel2) speedSel2.value = '';
   renderPitcherBox();
   renderInlineZone();
+  // 投球ごとに自動保存
+  _autoSaveInProgress();
+}
+
+function _autoSaveInProgress(){
+  if(!G.started || G.gameOver) return;
+  try {
+    const hs=sumArr(G.scores.home), as=sumArr(G.scores.away);
+    const record={
+      id: G.gameId, date: G.date, stadium: G.stadium, gameType: G.gameType||'',
+      teams: {...G.teams},
+      scores: JSON.parse(JSON.stringify(G.scores)),
+      lineup: JSON.parse(JSON.stringify(G.lineup)),
+      log: [...G.log], pitchCount: {...G.pitchCount},
+      winner: null, _inProgress: true,
+      atBatLog: [...G.atBatLog], batFirst: G.batFirst,
+      pitcherLog: [...G.pitcherLog],
+      pitchLog: [...G.pitchLog]
+    };
+    const games = loadGames();
+    const ei = games.findIndex(g => g.id === G.gameId);
+    if(ei >= 0) games[ei] = record; else games.push(record);
+    saveGames(games);
+  } catch(e){ console.warn('自動保存失敗', e); }
 }
 
 function processBall(){
