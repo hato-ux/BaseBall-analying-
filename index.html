@@ -1722,17 +1722,24 @@ function renderInlinePlayBtns(){
   if(!el) return;
   const hasRunner = G.bases.some(b=>b!==null);
   const plays = [
-    {l:'🏃 盗塁',      f:'steal',    dis:!hasRunner},
-    {l:'📌 進塁',      f:'passball',  dis:!hasRunner},
-    {l:'💨 牽制',      f:'pickoff',   dis:!hasRunner},
-    {l:'🌀 暴投',      f:'wildpitch', dis:!hasRunner},
-    {l:'🤲 捕逸',      f:'passball',  dis:!hasRunner},
-    {l:'🚫 ボーク',    f:'balk',      dis:false},
-    {l:'❗ エラー',    f:'error',     dis:false},
-    {l:'🔀 FC',        f:'fc',        dis:false},
-    {l:'🤕 死球',      f:'hbp',       dis:false},
-    {l:'🛡️ 打撃妨害', f:'catint',    dis:false},
-    {l:'🏃 代走',      f:'pinchrun',  dis:false},
+    // ランナー関連
+    {l:'🏃 盗塁',          f:'steal',       dis:!hasRunner},
+    {l:'📌 進塁',          f:'passball',    dis:!hasRunner},
+    {l:'💨 牽制',          f:'pickoff',     dis:!hasRunner},
+    {l:'💨❗牽制エラー',   f:'pickoffErr',  dis:!hasRunner},
+    {l:'🌀 暴投',          f:'wildpitch',   dis:!hasRunner},
+    {l:'🤲 捕逸',          f:'passball',    dis:!hasRunner},
+    {l:'✂️ 挟殺',          f:'rundown',     dis:!hasRunner},
+    {l:'🚫 ボーク',        f:'balk',        dis:false},
+    {l:'🦶 走塁妨害',      f:'obstruction', dis:!hasRunner},
+    // 打者関連
+    {l:'❗ エラー',        f:'error',       dis:false},
+    {l:'🔀 FC',            f:'fc',          dis:false},
+    {l:'🤕 死球',          f:'hbp',         dis:false},
+    {l:'🛡️ 打撃妨害',     f:'catint',      dis:false},
+    {l:'🌀 振り逃げ',      f:'uncaughtK',   dis:false},
+    {l:'☁️ インフィールド', f:'iff',         dis:false},
+    {l:'🏃 代走',          f:'pinchrun',    dis:false},
   ];
   el.innerHTML = plays.map(p=>{
     const disabled = !G.started || G.gameOver || p.dis;
@@ -1751,10 +1758,182 @@ function inlinePlay(f){
   if(f==='passball')   { handleResult('passball'); return; }
   if(f==='wildpitch')  { handleResult('passball'); return; }
   if(f==='pickoff')    { showPickoffPopup(); return; }
-  if(f==='pinchrun')   { showPinchRunPopup(); return; }
-  if(f==='hbp')        { handleResult('hbp'); return; }
-  if(f==='catint')     { handleResult('catint'); return; }
+  if(f==='pinchrun')    { showPinchRunPopup(); return; }
+  if(f==='hbp')         { handleResult('hbp'); return; }
+  if(f==='catint')      { handleResult('catint'); return; }
+  if(f==='pickoffErr')  { showPickoffErrorPopup(); return; }
+  if(f==='rundown')     { showRundownPopup(); return; }
+  if(f==='obstruction') { showObstructionPopup(); return; }
+  if(f==='uncaughtK')   { showUncaughtKPopup(); return; }
+  if(f==='iff')         { execIFF(); return; }
   handleResult(f);
+}
+
+// ── 牽制エラー（進塁）──
+function showPickoffErrorPopup(){
+  const runners = G.bases.map((r,i)=>r?{name:r,base:i}:null).filter(Boolean);
+  if(!runners.length){toast('走者がいません');return;}
+  const bNames=['一','二','三'];
+  let html=`<h3>💨❗ 牽制エラー</h3><p style="font-size:.76rem;color:var(--muted);margin-bottom:.8rem">エラーで進塁した走者を選択</p>`;
+  runners.forEach(r=>{
+    html+=`<div style="margin-bottom:.5rem;padding:.5rem;background:var(--panel2);border-radius:8px">
+      <div style="font-size:.8rem;font-weight:700;margin-bottom:.4rem">${bNames[r.base]}塁 ${r.name}</div>
+      <div style="display:flex;gap:.3rem;flex-wrap:wrap">`;
+    for(let d=r.base+1;d<=3;d++){
+      const label = d===3?'本塁(得点)':bNames[d]+'塁';
+      html+=`<button class="btn btn-b btn-sm" onclick="execPickoffError(${r.base},${d})">${label}へ進塁</button>`;
+    }
+    html+=`</div></div>`;
+  });
+  html+=`<button class="btn btn-ghost" style="width:100%;margin-top:.4rem" onclick="closePopup()">キャンセル</button>`;
+  showPopup(html);
+}
+function execPickoffError(fromBase,toBase){
+  saveHistory();
+  const runner=G.bases[fromBase];
+  if(!runner)return;
+  const inn=`${G.inning}回${G.half==='top'?'表':'裏'}`;
+  const bNames=['一','二','三'];
+  G.bases[fromBase]=null;
+  if(toBase>=3){
+    addRun(G.batting,runner,false);
+    pushLog(inn,`💨❗牽制エラー ${runner} 生還`,'run');
+  } else {
+    G.bases[toBase]=runner;
+    pushLog(inn,`💨❗牽制エラー ${runner} ${bNames[toBase]}塁へ`,'sp');
+  }
+  closePopup(); renderGameUI();
+}
+
+// ── 挟殺プレー（ランダウン）──
+function showRundownPopup(){
+  const runners = G.bases.map((r,i)=>r?{name:r,base:i}:null).filter(Boolean);
+  if(!runners.length){toast('走者がいません');return;}
+  const bNames=['一','二','三'];
+  let html=`<h3>✂️ 挟殺プレー</h3><p style="font-size:.76rem;color:var(--muted);margin-bottom:.8rem">走者と結果を選択</p>`;
+  runners.forEach(r=>{
+    html+=`<div style="margin-bottom:.6rem;padding:.5rem;background:var(--panel2);border-radius:8px">
+      <div style="font-size:.8rem;font-weight:700;margin-bottom:.4rem">${bNames[r.base]}塁 ${r.name}</div>
+      <div style="display:flex;gap:.3rem;flex-wrap:wrap">
+        <button class="btn btn-r btn-sm" style="flex:1" onclick="execRundown(${r.base},'out')">アウト</button>
+        <button class="btn btn-b btn-sm" style="flex:1" onclick="execRundown(${r.base},'safe')">セーフ（前の塁へ戻る）</button>
+        ${r.base<2?`<button class="btn btn-y btn-sm" style="flex:1" onclick="execRundown(${r.base},'advance')">セーフ（次の塁へ）</button>`:''}
+      </div>
+    </div>`;
+  });
+  html+=`<button class="btn btn-ghost" style="width:100%;margin-top:.4rem" onclick="closePopup()">キャンセル</button>`;
+  showPopup(html);
+}
+function execRundown(baseIdx, result){
+  saveHistory();
+  const runner=G.bases[baseIdx];
+  if(!runner)return;
+  const inn=`${G.inning}回${G.half==='top'?'表':'裏'}`;
+  const bNames=['一','二','三'];
+  if(result==='out'){
+    G.bases[baseIdx]=null; G.outs++;
+    pushLog(inn,`✂️ 挟殺 ${runner} アウト`,'out');
+    closePopup(); checkInningEnd(); renderGameUI();
+  } else if(result==='safe'){
+    pushLog(inn,`✂️ 挟殺 ${runner} セーフ（${bNames[baseIdx]}塁戻る）`,'sp');
+    closePopup(); renderGameUI();
+  } else {
+    // advance: 次の塁へ
+    G.bases[baseIdx]=null;
+    if(baseIdx+1>=3){ addRun(G.batting,runner,false); pushLog(inn,`✂️ 挟殺 ${runner} 生還`,'run'); }
+    else { G.bases[baseIdx+1]=runner; pushLog(inn,`✂️ 挟殺 ${runner} セーフ（${bNames[baseIdx+1]}塁）`,'sp'); }
+    closePopup(); renderGameUI();
+  }
+}
+
+// ── 走塁妨害（オブストラクション）──
+function showObstructionPopup(){
+  const runners = G.bases.map((r,i)=>r?{name:r,base:i}:null).filter(Boolean);
+  if(!runners.length){toast('走者がいません');return;}
+  const bNames=['一','二','三'];
+  let html=`<h3>🦶 走塁妨害</h3><p style="font-size:.76rem;color:var(--muted);margin-bottom:.8rem">妨害された走者と進塁先を選択</p>`;
+  runners.forEach(r=>{
+    html+=`<div style="margin-bottom:.5rem;padding:.5rem;background:var(--panel2);border-radius:8px">
+      <div style="font-size:.8rem;font-weight:700;margin-bottom:.4rem">${bNames[r.base]}塁 ${r.name}</div>
+      <div style="display:flex;gap:.3rem;flex-wrap:wrap">`;
+    for(let d=r.base+1;d<=3;d++){
+      const label=d===3?'本塁(得点)':bNames[d]+'塁';
+      html+=`<button class="btn btn-b btn-sm" onclick="execObstruction(${r.base},${d})">${label}へ</button>`;
+    }
+    html+=`</div></div>`;
+  });
+  html+=`<button class="btn btn-ghost" style="width:100%;margin-top:.4rem" onclick="closePopup()">キャンセル</button>`;
+  showPopup(html);
+}
+function execObstruction(fromBase,toBase){
+  saveHistory();
+  const runner=G.bases[fromBase];
+  if(!runner)return;
+  const inn=`${G.inning}回${G.half==='top'?'表':'裏'}`;
+  const bNames=['一','二','三'];
+  G.bases[fromBase]=null;
+  if(toBase>=3){ addRun(G.batting,runner,false); pushLog(inn,`🦶 走塁妨害 ${runner} 生還`,'run'); }
+  else { G.bases[toBase]=runner; pushLog(inn,`🦶 走塁妨害 ${runner} ${bNames[toBase]}塁へ`,'sp'); }
+  closePopup(); renderGameUI();
+}
+
+// ── 振り逃げ ──
+function showUncaughtKPopup(){
+  const batter=G.lineup[G.batting][getActiveBatterIdx(G.batting)];
+  const bn=batter?(batter.name||'打者'):'打者';
+  // 振り逃げ成立条件: 1塁が空いているか、2アウト
+  const canUncaughtK = !G.bases[0] || G.outs===2;
+  if(!canUncaughtK){toast('⚠️ 振り逃げ不成立（一塁に走者、2アウト未満）');return;}
+  showPopup(`<h3>🌀 振り逃げ</h3>
+    <p style="font-size:.76rem;color:var(--muted);margin-bottom:.8rem">${bn} の振り逃げ</p>
+    <button class="btn btn-b" style="width:100%;margin-bottom:.4rem" onclick="execUncaughtK('reach')">✅ ${bn} 一塁セーフ（出塁）</button>
+    <button class="btn btn-r" style="width:100%;margin-bottom:.4rem" onclick="execUncaughtK('out')">❌ ${bn} アウト（捕手が刺す）</button>
+    <button class="btn btn-ghost" style="width:100%" onclick="closePopup()">キャンセル</button>`);
+}
+function execUncaughtK(result){
+  saveHistory();
+  const team=G.batting;
+  const idx=getActiveBatterIdx(team);
+  const batter=G.lineup[team][idx];
+  const bn=batter?(batter.name||'打者'):'打者';
+  const inn=`${G.inning}回${G.half==='top'?'表':'裏'}`;
+  G.strikes=0; G.balls=0;
+  if(batter){batter.ab++;batter.k=(batter.k||0)+1;}
+  if(result==='reach'){
+    // 走者を1つずつ進める（強制進塁）
+    let runs=0;
+    const nb=[...G.bases];
+    for(let i=2;i>=0;i--){if(nb[i]!==null){if(i+1>=3){runs++;addRun(team,nb[i]);}else{nb[i+1]=nb[i];}nb[i]=null;}}
+    nb[0]=bn; G.bases=nb;
+    if(runs>0)toast(`🏃 ${runs}点入りました！`);
+    pushLog(inn,`🌀 振り逃げ ${bn} 出塁`,'sp');
+    G.atBatOrder[team]++;
+    _atBatPitches=[];
+    closePopup(); renderGameUI();
+  } else {
+    G.outs++;
+    trackPitcher('out');
+    pushLog(inn,`🌀 振り逃げ ${bn} アウト`,'out');
+    _atBatPitches=[];
+    closePopup(); checkInningEnd(); renderGameUI();
+  }
+}
+
+// ── インフィールドフライ ──
+function execIFF(){
+  saveHistory();
+  const team=G.batting;
+  const idx=getActiveBatterIdx(team);
+  const batter=G.lineup[team][idx];
+  const bn=batter?(batter.name||'打者'):'打者';
+  const inn=`${G.inning}回${G.half==='top'?'表':'裏'}`;
+  if(batter){batter.ab++;}
+  G.outs++; G.balls=0; G.strikes=0;
+  trackPitcher('out');
+  pushLog(inn,`☁️ インフィールドフライ ${bn} アウト`,'out');
+  G.atBatOrder[team]++;
+  _atBatPitches=[];
+  checkInningEnd(); renderGameUI();
 }
 
 function showPickoffPopup(){
