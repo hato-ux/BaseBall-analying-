@@ -1,4 +1,4 @@
-const CACHE_NAME = 'baseball-score-v3';
+const CACHE_NAME = 'baseball-score-v5';
 
 // インストール: 即座にアクティベート
 self.addEventListener('install', e => {
