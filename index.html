@@ -414,6 +414,10 @@ nav::-webkit-scrollbar{display:none;}
         </select>
       </div>
     </div>
+    <div class="fg" style="margin-top:.5rem">
+      <label>試合メモ <span style="font-size:.7rem;color:var(--muted);font-weight:400">（作戦・確認事項など）</span></label>
+      <textarea id="cfg-game-note" class="mi" rows="3" placeholder="例：先発は〇〇、牽制注意、3番警戒…" style="resize:vertical;min-height:60px;font-size:.85rem;line-height:1.5"></textarea>
+    </div>
   </div>
   <div class="card">
     <div class="card-t">スタメン登録</div>
@@ -479,8 +483,11 @@ nav::-webkit-scrollbar{display:none;}
 
     </div>
   </div>
-  <div style="text-align:center;margin:1.5rem 0">
+  <div style="text-align:center;margin:1.5rem 0;display:flex;flex-direction:column;align-items:center;gap:.7rem">
     <button class="btn btn-y" style="font-size:.95rem;padding:.85rem 2.2rem;letter-spacing:3px" onclick="startGame()">⚾ 試合開始</button>
+    <div id="resume-game-btn" style="display:none">
+      <button class="btn btn-b" style="font-size:.88rem;padding:.7rem 1.8rem;letter-spacing:2px" onclick="showResumeGamePopup()">🔄 中断試合を再開</button>
+    </div>
   </div>
 </div>
 
@@ -498,9 +505,17 @@ nav::-webkit-scrollbar{display:none;}
     <div class="sb-row" id="sb-row1"></div>
   </div>
 
+  <!-- 試合メモ -->
+  <div id="game-note-bar" style="display:none;background:rgba(245,208,80,.07);border:1px solid rgba(245,208,80,.2);border-radius:8px;padding:.4rem .7rem;margin-bottom:.6rem;font-size:.75rem;color:var(--muted);cursor:pointer;line-height:1.4" onclick="toggleGameNote()">
+    <span style="color:var(--accent);font-weight:600;margin-right:.4rem">📋</span><span id="game-note-text"></span>
+  </div>
+
   <!-- イニング/カウント/ベース -->
   <div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.7rem;flex-wrap:wrap">
-    <div style="font-family:'Bebas Neue',sans-serif;font-size:1.2rem;color:var(--blue)" id="inn-label">1回表</div>
+    <div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:1.2rem;color:var(--blue)" id="inn-label">1回表</div>
+      <div id="next-batter-lbl" style="font-size:.6rem;color:var(--muted);margin-top:.1rem"></div>
+    </div>
     <div class="count-wrap">
       <div class="cg"><div class="cl">B</div><div class="dots"><div class="dot ball" id="db0"></div><div class="dot ball" id="db1"></div><div class="dot ball" id="db2"></div></div></div>
       <div class="cg"><div class="cl">S</div><div class="dots"><div class="dot str" id="ds0"></div><div class="dot str" id="ds1"></div></div></div>
@@ -515,7 +530,10 @@ nav::-webkit-scrollbar{display:none;}
   <!-- 打者/投手 -->
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.7rem">
     <div class="batter-box" style="margin:0">
-      <div style="font-size:.55rem;color:var(--muted);letter-spacing:2px;margin-bottom:.1rem">NOW BATTING</div>
+      <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.15rem">
+        <div style="font-size:.55rem;color:var(--muted);letter-spacing:2px">NOW BATTING</div>
+        <div id="batting-order-badge" style="font-family:'Bebas Neue',sans-serif;font-size:.9rem;background:var(--accent);color:#000;border-radius:50%;width:22px;height:22px;display:none;align-items:center;justify-content:center;line-height:1;flex-shrink:0"></div>
+      </div>
       <div class="batter-name" id="batter-name" style="font-size:1rem">―</div>
       <div class="batter-info" id="batter-info" style="font-size:.65rem">―</div>
       <div style="display:flex;gap:.3rem;margin-top:.3rem;flex-wrap:wrap">
@@ -1546,6 +1564,7 @@ function startGame(){
   G.tiebreakFrom = parseInt(_tbVal)||0;
   G.tiebreakType = _tbVal; // '10','8','10-12' etc
   G.maxInnings   = parseInt(document.getElementById('cfg-innings')?.value||'9')||9;
+  G.gameNote = document.getElementById('cfg-game-note')?.value||'';
   const _hPlayers = G.lineup.home.filter(p=>p&&p.name);
   const _aPlayers = G.lineup.away.filter(p=>p&&p.name);
   if(!_hPlayers.length && !_aPlayers.length){toast('⚠️ 両チームに選手を登録してください');return;}
@@ -1605,10 +1624,115 @@ function startGame(){
   toast('⚾ プレイボール！');
 }
 
+// ═══════════════════ 試合再開 ═══════════════════
+function checkResumeGame(){
+  const games = loadGames();
+  const inProgress = games.filter(g=>g._inProgress);
+  const btn = document.getElementById('resume-game-btn');
+  if(btn) btn.style.display = inProgress.length ? 'block' : 'none';
+}
+
+function showResumeGamePopup(){
+  const games = loadGames();
+  const inProgress = games.filter(g=>g._inProgress);
+  if(!inProgress.length){ toast('中断中の試合はありません'); return; }
+  let html = '<h3>🔄 中断試合を再開</h3>';
+  inProgress.forEach((g,i)=>{
+    const hs=sumArr(g.scores?.home||[]), as=sumArr(g.scores?.away||[]);
+    const dateStr = g.date ? g.date.replace(/-/g,'/') : '日付不明';
+    html += `<button class="btn btn-b" style="width:100%;margin-bottom:.5rem;text-align:left;padding:.7rem 1rem" onclick="resumeGame('${g.id}')">
+      <div style="font-size:.85rem;font-weight:900">${g.teams?.away||'アウェイ'} vs ${g.teams?.home||'ホーム'}</div>
+      <div style="font-size:.7rem;color:var(--muted);margin-top:.2rem">${dateStr} ／ ${as}-${hs} ／ ${g.pitchLog?.length||0}球記録済</div>
+    </button>`;
+  });
+  html += `<button class="btn btn-ghost" style="width:100%;margin-top:.3rem" onclick="closePopup()">キャンセル</button>`;
+  showPopup(html);
+}
+
+function resumeGame(gameId){
+  closePopup();
+  const games = loadGames();
+  const record = games.find(g=>String(g.id)===String(gameId));
+  if(!record){ toast('試合データが見つかりません'); return; }
+  // Gステートを復元
+  G.gameId    = record.id;
+  G.date      = record.date||'';
+  G.stadium   = record.stadium||'';
+  G.gameType  = record.gameType||'';
+  G.teams     = {...record.teams};
+  G.scores    = JSON.parse(JSON.stringify(record.scores||{home:Array(9).fill(0),away:Array(9).fill(0)}));
+  G.lineup    = JSON.parse(JSON.stringify(record.lineup||{home:[],away:[]}));
+  G.log       = [...(record.log||[])];
+  G.pitchCount= {...(record.pitchCount||{home:0,away:0})};
+  G.atBatLog  = [...(record.atBatLog||[])];
+  G.batFirst  = record.batFirst||'away';
+  G.pitcherLog= [...(record.pitcherLog||[])];
+  G.pitchLog  = [...(record.pitchLog||[])];
+  G.gameNote  = record.gameNote||'';
+  G.history   = [];
+  G.started   = true;
+  G.gameOver  = false;
+  // 最後のログから状態を復元
+  const lastLog = G.log[G.log.length-1];
+  if(lastLog){
+    G.inning  = lastLog.inning  || 1;
+    G.half    = lastLog.half    || 'top';
+    G.outs    = lastLog.outs    || 0;
+    G.balls   = 0; G.strikes = 0;
+    G.bases   = JSON.parse(JSON.stringify(lastLog.bases||[null,null,null]));
+    G.batting = lastLog.batting || G.batFirst;
+    G.fielding= G.batting==='home'?'away':'home';
+    G.atBatOrder = JSON.parse(JSON.stringify(lastLog.atBatOrder||{home:0,away:0}));
+  } else {
+    G.inning=1; G.half='top'; G.outs=0; G.balls=0; G.strikes=0;
+    G.bases=[null,null,null];
+    G.batting=G.batFirst; G.fielding=G.batFirst==='home'?'away':'home';
+    G.atBatOrder={home:0,away:0};
+  }
+  _atBatPitches=[];
+  ['home','away'].forEach(side=>{
+    G.startingPitcher[side] = G.lineup[side]?.find(p=>p?.isPitcher)||null;
+  });
+  document.getElementById('live-badge').style.display='flex';
+  goTab('game', document.getElementById('tb-game'));
+  renderGameUI();
+  toast('🔄 試合を再開しました');
+}
+
 // ═══════════════════ RENDER GAME UI ═══════════════════
 function renderGameUI(){
   renderSbMini();renderCount();renderBases();renderBatterBox();renderPitcherBox();renderActionBtns();
-  renderInlineZone();renderInlinePlayBtns();
+  renderInlineZone();renderInlinePlayBtns();renderGameNoteBar();
+}
+
+function renderGameNoteBar(){
+  const bar=document.getElementById('game-note-bar');
+  const txt=document.getElementById('game-note-text');
+  if(!bar||!txt) return;
+  if(G.gameNote){
+    // 1行目のみ表示（タップで全文展開）
+    const lines=G.gameNote.split('\n');
+    txt.textContent=lines[0]+(lines.length>1?' …':'');
+    bar.style.display='block';
+    bar.dataset.full=G.gameNote;
+    bar.dataset.expanded='0';
+  } else {
+    bar.style.display='none';
+  }
+}
+
+function toggleGameNote(){
+  const bar=document.getElementById('game-note-bar');
+  const txt=document.getElementById('game-note-text');
+  if(!bar||!txt||!G.gameNote) return;
+  if(bar.dataset.expanded==='1'){
+    const lines=G.gameNote.split('\n');
+    txt.textContent=lines[0]+(lines.length>1?' …':'');
+    bar.dataset.expanded='0';
+  } else {
+    txt.textContent=G.gameNote;
+    bar.dataset.expanded='1';
+  }
 }
 
 // スコアボード（先攻を上に、0も表示）
@@ -1676,15 +1800,39 @@ function renderBatterBox(){
   const avg=p.ab>0?' | 打率 '+(p.h/p.ab).toFixed(3):'';
   const hand=p.throws||p.bats ? `${p.throws||'右'}投${p.bats||'右'}打 | ` : '';
   const _binfo=document.getElementById('batter-info');if(_binfo)_binfo.textContent=`${activeIdx+1}番・${p.pos} | ${hand}${(G.atBatOrder[t]||0)+1}打席目${avg}`;
+  // 打順バッジ
+  const _badge=document.getElementById('batting-order-badge');
+  if(_badge){ _badge.textContent=activeIdx+1; _badge.style.display='flex'; }
+  // 次打者表示
+  const _nextLbl=document.getElementById('next-batter-lbl');
+  if(_nextLbl){
+    const activeBatters=G.lineup[t].filter(lp=>lp&&lp.name&&!lp.retired&&!(lp.isPitcher&&lp.isStartingPitcher&&!lp.subIn));
+    if(activeBatters.length>1){
+      const nextIdx=(activeIdx+1)%activeBatters.length;
+      const nextP=activeBatters[nextIdx];
+      _nextLbl.textContent=`次：${nextIdx+1}番 ${nextP.name}`;
+    } else { _nextLbl.textContent=''; }
+  }
 }
 
 function renderPitcherBox(){
   const pit=getCurrentPitcher();
-  if(!pit){document.getElementById('pitcher-name').textContent='（投手未登録）';document.getElementById('pitcher-stats-lbl').textContent='';return;}
+  if(!pit){document.getElementById('pitcher-name').textContent='（投手未登録）';document.getElementById('pitcher-stats-lbl').innerHTML='';return;}
   const _pname=document.getElementById('pitcher-name');if(_pname)_pname.textContent=`${pit.num?'#'+pit.num+' ':''}${pit.name}`;
-  const era=pit.ip>0?((pit.er*9)/pit.ip).toFixed(2):'---';
-  const pitHand=pit.throws ? `${pit.throws}投 | ` : '';
-  const _pstats=document.getElementById('pitcher-stats-lbl');if(_pstats)_pstats.textContent=`${pitHand}${(G.pitchCount&&G.pitchCount[G.fielding])||0}球 | ${pit.ip}回 ${pit.er}自責 ERA:${era} | ${pit.pk}K ${pit.pbb}BB`;
+  const era  = pit.ip>0 ? ((pit.er*9)/pit.ip).toFixed(2) : '---';
+  const whip = pit.ip>0 ? (((pit.ha||0)+(pit.pbb||0))/pit.ip).toFixed(2) : '---';
+  const k9   = pit.ip>0 ? (((pit.pk||0)*9)/pit.ip).toFixed(1) : '---';
+  const pitches = (G.pitchCount&&G.pitchCount[G.fielding])||0;
+  const pitHand = pit.throws ? pit.throws+'投' : '';
+  const _pstats=document.getElementById('pitcher-stats-lbl');
+  if(_pstats) _pstats.innerHTML=
+    `<span style="color:var(--muted)">${pitHand}${pitHand?' · ':''}</span>`+
+    `<span style="color:var(--accent);font-weight:700">${pitches}球</span>`+
+    ` <span style="color:var(--muted)">· ${pit.ip}回 · ${pit.er}自責</span>`+
+    ` <span style="color:var(--blue)">ERA ${era}</span>`+
+    ` <span style="color:var(--green)">K/9 ${k9}</span>`+
+    ` <span style="color:var(--purple)">WHIP ${whip}</span>`+
+    ` <span style="color:var(--muted)">${pit.pk||0}K ${pit.pbb||0}BB ${pit.ha||0}H</span>`;
 }
 
 function getCurrentPitcher(){
@@ -3069,16 +3217,31 @@ function execPassball(){
 function showErrorPopup(){
   const t=G.batting,idx=getActiveBatterIdx(t);
   const bat=G.lineup[t][idx],bn=bat?bat.name||'打者':'打者';
+  // 守備側のフィールダー一覧
+  const fielders=G.lineup[G.fielding].filter(p=>p&&p.name&&!p.retired&&!p.isPitcher);
+  const pitcher=G.lineup[G.fielding].find(p=>p&&p.isPitcher&&!p.retired);
+  const allField=[...(pitcher?[pitcher]:[]),...fielders];
+  const fOpts=allField.map(p=>`<option value="${p.name}">${p.pos||''}${p.num?' #'+p.num:''} ${p.name}</option>`).join('');
+
   showPopup(`<h3>❗ エラー（失策）</h3>
+    <div class="fg" style="margin-bottom:.8rem">
+      <label>エラーした選手</label>
+      <select id="err-fielder-sel" style="width:100%;background:var(--panel2);border:1px solid var(--border2);color:var(--text);padding:.4rem .6rem;border-radius:8px;font-size:.82rem">
+        <option value="">― 選択 ―</option>
+        ${fOpts}
+        <option value="不明">不明</option>
+      </select>
+    </div>
     <p style="font-size:.76rem;color:var(--muted);margin-bottom:.8rem">状況を選択</p>
-    <button class="btn btn-b" style="width:100%;margin-bottom:.4rem" onclick="execError('reach','${bn}')">打者 ${bn} がエラーで出塁</button>
-    <button class="btn btn-b" style="width:100%;margin-bottom:.4rem" onclick="execError('advance','${bn}')">走者がエラーで余分に進塁（打者アウト）</button>
-    <button class="btn btn-b" style="width:100%;margin-bottom:.4rem" onclick="execError('run','${bn}')">エラーで走者生還（失点・自責なし）</button>
-    <button class="btn btn-ghost" style="width:100%" onclick="closePopup()">キャンセル</button>`);
+    <button class="btn btn-sp2" style="width:100%;margin-bottom:.4rem" onclick="execError('reach','${bn}')">🏃 打者 ${bn} がエラーで出塁</button>
+    <button class="btn btn-sp2" style="width:100%;margin-bottom:.4rem" onclick="execError('advance','${bn}')">➡️ 走者が余分に進塁（打者アウト）</button>
+    <button class="btn btn-sp2" style="width:100%;margin-bottom:.4rem" onclick="execError('run','${bn}')">🏠 エラーで走者生還（自責なし）</button>
+    <button class="btn btn-ghost" style="width:100%;margin-top:.3rem" onclick="closePopup()">キャンセル</button>`);
 }
 function execError(type,bn){
   const inn=`${G.inning}回${G.half==='top'?'表':'裏'}`,team=G.batting;
   const idx=getActiveBatterIdx(team),bat=G.lineup[team][idx];saveHistory();
+  const errFielder=document.getElementById('err-fielder-sel')?.value||'';
   let logText='',runs=0;
   const pit=G.lineup[G.fielding].find(p=>p.isPitcher&&!p.retired);
   if(type==='reach'){
@@ -3091,7 +3254,7 @@ function execError(type,bn){
     if(!G.bases[0]) G.bases[0]=bn;
     else if(!G.bases[1]) G.bases[1]=bn;
     else if(!G.bases[2]) G.bases[2]=bn;
-    logText=`${bn} エラー出塁`;
+    logText=`${bn} エラー出塁${errFielder?' ('+errFielder+'のエラー)':''}`;
     G.balls=0; G.strikes=0; _pushAtBatGlobal('E',0,_eb1,_es1,_eo1,_ebs1,_er1); G.atBatOrder[team]++;
     if(pit&&runs>0) pit.er=Math.max(0,(pit.er||0)-runs); // 自責なし
   }
@@ -3101,14 +3264,14 @@ function execError(type,bn){
     G.outs++;G.balls=0;G.strikes=0;
     trackPitcher('out');
     runs=advAllRunners(1);
-    logText=`${bn} アウト（エラーで走者進塁）`;
+    logText=`${bn} アウト（エラーで走者進塁${errFielder?' '+errFielder:''}）`;
     _pushAtBatGlobal('E',0,_eb2,_es2,_eo2,_ebs2,_er2); G.atBatOrder[team]++;
     if(pit&&runs>0) pit.er=Math.max(0,(pit.er||0)-runs);
   }
   else{
     runs=advAllRunners(1);
     if(pit&&runs>0) pit.er=Math.max(0,(pit.er||0)-runs);
-    logText=`エラーで走者生還（${runs}点・自責なし）`;
+    logText=`エラーで走者生還（${runs}点・自責なし${errFielder?' '+errFielder:''}）`;
   }
   if(runs>0)toast(`❗ エラーで${runs}点！`);
   pushLog(inn,logText,'sp');checkInningEnd();closePopup();renderGameUI();
@@ -3305,7 +3468,7 @@ function mergeCareer(record){
         ab:0,h:0,b2:0,b3:0,hr:0,bb:0,rbi:0,k:0,sb:0,ip:0,er:0,ha:0,pbb:0,pk:0,
         teams:[]};
       const c=career[key];
-      if(p.ab>0||p.bb>0||p.ip>0)c.games++;
+      if(p.ab>0||p.bb>0||p.ip>0||p.sb>0)c.games++;
       c.ab+=p.ab||0;c.h+=p.h||0;c.b2+=p.b2||0;c.b3+=p.b3||0;
       c.hr+=p.hr||0;c.bb+=p.bb||0;c.rbi+=p.rbi||0;c.k+=p.k||0;c.sb+=p.sb||0;
       c.ip = parseFloat(((c.ip||0) + (p.ip||0)).toFixed(1));
@@ -3476,7 +3639,10 @@ function _buildGameDetailHTML(g, gi, hs, as){
         <div style="font-family:'Bebas Neue',sans-serif;font-size:1rem">${homeName} vs ${awayName}</div>
         <div style="font-size:.65rem;color:var(--muted)">${g.date||''} ${g.stadium||''}${g.gameType?' ｜ '+g.gameType:''}</div>
       </div>
-      <button class="btn btn-r btn-sm" style="margin-left:auto" onclick="closePopup();deleteGame(${gi})">🗑</button>
+      <div style="margin-left:auto;display:flex;gap:.4rem;align-items:center">
+        <button class="btn btn-b btn-sm" onclick="exportGamePDF(${gi})" title="PDF書き出し">📄 PDF</button>
+        <button class="btn btn-r btn-sm" onclick="closePopup();deleteGame(${gi})">🗑</button>
+      </div>
     </div>
 
     ${sbHtml}
@@ -3519,6 +3685,173 @@ function _buildGameDetailHTML(g, gi, hs, as){
       ${(g.log||[]).map(l=>`<div class="log-item"><div class="log-inn">${l.inn}</div><div class="log-res ${l.cls}">${l.text}</div></div>`).join('')||'<div style="color:var(--muted);font-size:.75rem;padding:.5rem">記録なし</div>'}
     </div>
   `;
+}
+
+// ═══════════════════ PDF EXPORT ═══════════════════
+function exportGamePDF(gi){
+  const games = loadGames();
+  const g = games[gi];
+  if(!g){ toast('試合データが見つかりません'); return; }
+
+  const topTeam = g.batFirst==='away'?'away':'home';
+  const botTeam = topTeam==='away'?'home':'away';
+  const topName = g.teams[topTeam], botName = g.teams[botTeam];
+  const topS = g.scores[topTeam]||[], botS = g.scores[botTeam]||[];
+  const topT = sumArr(topS), botT = sumArr(botS);
+  const innings = Math.max(9, topS.length);
+
+  // スコアボード行
+  function sbRowPdf(name, scores, total, isWin){
+    let cells = `<td class="tn">${name}</td>`;
+    for(let i=0;i<innings;i++) cells += `<td>${scores[i]!=null?scores[i]:''}</td>`;
+    cells += `<td style="font-weight:700${isWin?';color:#333':''}">${total}</td>`;
+    return `<tr>${cells}</tr>`;
+  }
+  let sbHeader = '<th class="tn">チーム</th>';
+  for(let i=1;i<=innings;i++) sbHeader+=`<th>${i}</th>`;
+  sbHeader+='<th>計</th>';
+
+  // 打撃成績テーブル
+  function battingTablePdf(side){
+    const lineup = (g.lineup||{})[side]||[];
+    const sideLogs = (g.atBatLog||[]).filter(a=>a.team===side);
+    const shown = new Set();
+    const rows = lineup.filter(p=>p&&p.name&&!p.isPitcher).map(p=>{
+      if(shown.has(p.name)) return '';
+      shown.add(p.name);
+      const sideLog = sideLogs.filter(a=>a.name===p.name);
+      const ab = sideLog.filter(a=>!['BB','HBP','CI','犠','SF'].includes(a.result)).length;
+      const h  = sideLog.filter(a=>['H','2B','3B','HR'].includes(a.result)).length;
+      const hr = sideLog.filter(a=>a.result==='HR').length;
+      const rbi= sideLog.reduce((s,a)=>s+(a.rbi||0),0);
+      const bb = sideLog.filter(a=>['BB','HBP','CI'].includes(a.result)).length;
+      const k  = sideLog.filter(a=>a.result==='K').length;
+      const avg= ab>0?(h/ab).toFixed(3):'---';
+      return `<tr>
+        <td>${p.num?'#'+p.num:''}</td>
+        <td>${p.name}${p.subIn?' (代)':''}</td>
+        <td>${p.pos||''}</td>
+        <td>${ab}</td><td>${h}</td><td>${hr}</td>
+        <td>${rbi}</td><td>${bb}</td><td>${k}</td><td>${avg}</td>
+      </tr>`;
+    }).join('');
+    return `<table class="stat-table">
+      <thead><tr><th>#</th><th>名前</th><th>守備</th><th>打数</th><th>安打</th><th>本塁</th><th>打点</th><th>四死</th><th>K</th><th>打率</th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="10">データなし</td></tr>'}</tbody>
+    </table>`;
+  }
+
+  // 投手成績テーブル
+  function pitchingTablePdf(side){
+    const lineup = (g.lineup||{})[side]||[];
+    const pitchers = lineup.filter(p=>p&&p.name&&p.isPitcher);
+    if(!pitchers.length) return '<div class="no-data">投手データなし</div>';
+    const oppSide = side==='home'?'away':'home';
+    const oppLogs = (g.atBatLog||[]).filter(a=>a.team===oppSide);
+    const rows = pitchers.map(p=>{
+      const pLogs = oppLogs.filter(a=>a.pitcherName===p.name);
+      const ha  = pLogs.filter(a=>['H','2B','3B','HR'].includes(a.result)).length;
+      const pk  = pLogs.filter(a=>a.result==='K').length;
+      const pbb = pLogs.filter(a=>['BB','HBP','CI'].includes(a.result)).length;
+      const ip  = p.ip||0;
+      const er  = p.er||0;
+      const era = ip>0?(er*9/ip).toFixed(2):'---';
+      const pitches = (g.pitchCount||{})[side]||0;
+      return `<tr>
+        <td>${p.num?'#'+p.num:''}</td>
+        <td>${p.name}${p.subIn?' (継)':''}</td>
+        <td>${ip}</td><td>${ha}</td><td>${pk}</td><td>${pbb}</td><td>${er}</td><td>${era}</td>
+      </tr>`;
+    }).join('');
+    return `<table class="stat-table">
+      <thead><tr><th>#</th><th>名前</th><th>回</th><th>被安</th><th>K</th><th>BB</th><th>自責</th><th>ERA</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+  }
+
+  // 試合記録（ログ）
+  const logHtml = (g.log||[]).map(l=>`<div class="log-row"><span class="log-inn2">${l.inn||''}</span><span>${l.text||''}</span></div>`).join('');
+
+  const noteHtml = g.gameNote ? `<div class="note-box"><strong>試合メモ：</strong>${g.gameNote.replace(/\n/g,'<br>')}</div>` : '';
+
+  const html = `<!DOCTYPE html>
+<html lang="ja"><head>
+<meta charset="UTF-8">
+<title>${g.teams.home} vs ${g.teams.away} ${g.date||''}</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;font-size:11px;color:#111;background:#fff;padding:12px;}
+  h1{font-size:16px;font-weight:700;margin-bottom:2px;}
+  h2{font-size:12px;font-weight:700;margin:12px 0 4px;padding:2px 6px;background:#222;color:#fff;border-radius:3px;}
+  h3{font-size:11px;font-weight:700;margin:8px 0 3px;color:#333;}
+  .meta{font-size:10px;color:#666;margin-bottom:8px;}
+  .score-table{width:100%;border-collapse:collapse;margin-bottom:8px;font-size:10px;}
+  .score-table th,.score-table td{border:1px solid #ccc;padding:3px 5px;text-align:center;}
+  .score-table th{background:#333;color:#fff;}
+  .score-table td.tn{text-align:left;font-weight:700;min-width:80px;}
+  .stat-table{width:100%;border-collapse:collapse;margin-bottom:6px;font-size:10px;}
+  .stat-table th,.stat-table td{border:1px solid #ddd;padding:2px 4px;text-align:center;}
+  .stat-table th{background:#555;color:#fff;}
+  .stat-table td:nth-child(2){text-align:left;}
+  .teams{display:flex;gap:16px;margin-bottom:4px;}
+  .team-block{flex:1;}
+  .log-row{font-size:10px;line-height:1.6;border-bottom:1px solid #eee;padding:1px 4px;}
+  .log-inn2{display:inline-block;width:60px;color:#666;font-size:9px;}
+  .note-box{background:#fffae6;border:1px solid #e6c800;border-radius:4px;padding:6px 8px;margin-bottom:8px;font-size:10px;line-height:1.6;}
+  .no-data{color:#999;font-size:10px;padding:4px;}
+  @media print{body{padding:0;}}
+</style>
+</head><body>
+<h1>${g.teams.home} vs ${g.teams.away}</h1>
+<div class="meta">${g.date||''}　${g.stadium||''}　${g.gameType||''}</div>
+
+${noteHtml}
+
+<h2>スコア</h2>
+<table class="score-table">
+  <thead><tr>${sbHeader}</tr></thead>
+  <tbody>
+    ${sbRowPdf(topName, topS, topT, topT>botT)}
+    ${sbRowPdf(botName, botS, botT, botT>topT)}
+  </tbody>
+</table>
+
+<h2>打撃成績</h2>
+<div class="teams">
+  <div class="team-block">
+    <h3>${g.teams.home}</h3>
+    ${battingTablePdf('home')}
+  </div>
+  <div class="team-block">
+    <h3>${g.teams.away}</h3>
+    ${battingTablePdf('away')}
+  </div>
+</div>
+
+<h2>投手成績</h2>
+<div class="teams">
+  <div class="team-block">
+    <h3>${g.teams.home}</h3>
+    ${pitchingTablePdf('home')}
+  </div>
+  <div class="team-block">
+    <h3>${g.teams.away}</h3>
+    ${pitchingTablePdf('away')}
+  </div>
+</div>
+
+<h2>試合記録</h2>
+<div>${logHtml||'<div class="no-data">記録なし</div>'}</div>
+
+</body></html>`;
+
+  // 新しいウィンドウで開いて印刷ダイアログ
+  const win = window.open('','_blank','width=800,height=900');
+  if(!win){ toast('ポップアップをブロックされています。ブラウザの設定を確認してください'); return; }
+  win.document.write(html);
+  win.document.close();
+  win.focus();
+  setTimeout(()=>{ win.print(); }, 400);
 }
 
 // 試合詳細用グローバル（ポップアップ内から参照）
@@ -4652,7 +4985,8 @@ function _autoSaveInProgress(){
       winner: null, _inProgress: true,
       atBatLog: [...G.atBatLog], batFirst: G.batFirst,
       pitcherLog: [...G.pitcherLog],
-      pitchLog: [...G.pitchLog]
+      pitchLog: [...G.pitchLog],
+      gameNote: G.gameNote||''
     };
     const games = loadGames();
     const ei = games.findIndex(g => g.id === G.gameId);
@@ -5544,6 +5878,7 @@ function _runLocalInit(){
   }
 
   renderHome();
+  checkResumeGame();
 }
 
 
