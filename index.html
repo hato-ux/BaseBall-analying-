@@ -2902,7 +2902,7 @@ function _renderHitAdv(){
     html += destBtn(key, r.base, 'そのまま('+bNames[r.base]+'塁)', cur);
     // 進塁できる塁
     for(var d=r.base+1; d<=3; d++){
-      html += destBtn(key, d, d===3 ? '本塁(得点)' : bNames[d-1]+'塁', cur);
+      html += destBtn(key, d, d===3 ? '本塁(得点)' : bNames[d]+'塁', cur);
     }
     html += '</div></div>';
   });
