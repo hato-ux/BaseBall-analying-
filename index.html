@@ -11,14 +11,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>⚾ 野球 PRO MANAGER</title>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@300;400;700;900&display=swap" rel="stylesheet">
-<script>
-// inline onclick用: 本体のgoTabが定義される前に呼ばれても安全にキューイング
-var _tabQueue=null;
-function goTab(t,btn){
-  if(typeof _goTabReal==='function'){ _goTabReal(t,btn); }
-  else { _tabQueue=[t,btn]; }
-}
-</script>
 <style>
 :root{
   --bg:#0d1117;--panel:#161d2a;--panel2:#1e2a3d;--panel3:#263346;
@@ -841,7 +833,7 @@ function loadCareer()  {
 function loadTeams()   {
   if(_cacheTeams) return _cacheTeams;
   try { return JSON.parse(localStorage.getItem(TEAMS_KEY)||'[]'); } catch(e){ return []; }
-} }
+}
 
 function saveGames(g) {
   _cacheGames = g;
@@ -881,7 +873,7 @@ const G = {
 };
 
 // ═══════════════════ TAB NAV ═══════════════════
-function _goTabReal(t,btn){
+function goTab(t,btn){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.tb').forEach(b=>b.classList.remove('active'));
   const _pg=document.getElementById('page-'+t);
@@ -897,8 +889,6 @@ function _goTabReal(t,btn){
   if(t==='schedule') renderSchedule();
   if(t==='setup') _updateSetupTeamList();
 }
-// キューに積まれた呼び出しを処理
-if(window._tabQueue){ _goTabReal(_tabQueue[0],_tabQueue[1]); _tabQueue=null; }
 
 function _updateSetupTeamList(){
   const teams = loadTeams();
@@ -6640,18 +6630,22 @@ function execDirectAdd(side, slotIdx){
 </script>
 
 <script>
-// エラー検出
-window.onerror = function(msg, src, line, col, err){
+// iOS PWA タッチ対応: cursor:pointer がない要素でonclickが発火しない問題を解消
+document.addEventListener('touchstart', function(){}, {passive:true});
+
+// エラー検出（デバッグ用）
+window.onerror = function(msg, src, line){
   const d = document.createElement('div');
-  d.style.cssText = 'position:fixed;bottom:0;left:0;right:0;background:#ff0;color:#000;padding:8px;font-size:12px;z-index:9999;word-break:break-all';
-  d.textContent = '❌ JS ERROR: ' + msg + ' (line:' + line + ')';
+  d.style.cssText = 'position:fixed;bottom:0;left:0;right:0;background:#ff0;color:#000;padding:8px;font-size:11px;z-index:9999;word-break:break-all';
+  d.textContent = '❌ ' + msg + ' (L:' + line + ')';
   document.body.appendChild(d);
 };
+
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{
     navigator.serviceWorker.register('sw.js')
-      .then(r=>console.log('SW登録成功'))
-      .catch(e=>console.warn('SW登録失敗',e));
+      .then(()=>console.log('SW OK'))
+      .catch(e=>console.warn('SW失敗',e));
   });
 }
 </script>
