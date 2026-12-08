@@ -1509,8 +1509,14 @@ function fillSample(team){
   const src=team==='home'
     ?[['田中','遊撃手'],['鈴木','中堅手'],['佐藤','一塁手'],['高橋','三塁手'],['伊藤','左翼手'],['渡辺','右翼手'],['山本','二塁手'],['中村','捕手'],['小林','投手']]
     :[['松本','遊撃手'],['井上','中堅手'],['木村','一塁手'],['林','三塁手'],['斎藤','左翼手'],['清水','右翼手'],['山田','二塁手'],['森','捕手'],['池田','投手']];
-  G.lineup[team]=src.map(([name,pos],i)=>freshPlayer(name,String(i+1),pos,pos==='投手'));
-  renderLineup(team);
+  const players = src.map(([name,pos],i)=>freshPlayer(name,String(i+1),pos,pos==='投手'));
+  // 投手を先発スロットへ、残り8人をlineupへ
+  const pitIdx = players.findIndex(p=>p.isPitcher);
+  if(pitIdx>=0){
+    _spSlot[team] = players.splice(pitIdx,1)[0];
+  }
+  G.lineup[team] = players;
+  renderLineupSlots(team);
 }
 function loadFromCareer(team){
   const career=loadCareer(),keys=Object.keys(career);
