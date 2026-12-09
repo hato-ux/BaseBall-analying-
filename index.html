@@ -1711,7 +1711,17 @@ function resumeGame(gameId){
   G.gameOver  = false;
   // 最後のログから状態を復元
   const lastLog = G.log[G.log.length-1];
-  if(lastLog){
+  const st = record.state;
+  if(st){
+    G.inning=st.inning||1; G.half=st.half||'top'; G.outs=st.outs||0;
+    G.balls=st.balls||0; G.strikes=st.strikes||0;
+    G.bases=[...(st.bases||[null,null,null])];
+    G.batting=st.batting||G.batFirst;
+    G.fielding=st.fielding||(G.batting==='home'?'away':'home');
+    G.atBatOrder={home:0,away:0,...(st.atBatOrder||{})};
+    if(st.maxInnings) G.maxInnings=st.maxInnings;
+    G.tiebreakFrom=st.tiebreakFrom||0; G.tiebreakType=st.tiebreakType||'0';
+  } else if(lastLog){
     G.inning  = lastLog.inning  || 1;
     G.half    = lastLog.half    || 'top';
     G.outs    = lastLog.outs    || 0;
@@ -2722,7 +2732,13 @@ function handleResult(type){
     case 'dp': showDPPopup(); return;
     case 'tp': showTPPopup(); return;
     case 'go':
-    case 'groundout': if(batter){batter.ab++;} G.outs++;G.balls=0;G.strikes=0; trackPitcher('out'); logText=`${bn} ゴロアウト`; pushAtBat('ゴロ'); endAB(); break;
+    case 'groundout': {
+      if(G.bases.some(b=>b!==null) && !_goMode){ showGroundoutRunnerPopup(); return; }
+      const _gm=_goMode; _goMode=null;
+      if(batter){batter.ab++;} G.outs++;G.balls=0;G.strikes=0; trackPitcher('out'); logText=`${bn} ゴロアウト`;
+      if(_gm==='adv' && G.outs<3){ runs=advAllRunners(1); logText+='（走者進塁）'; }
+      pushAtBat('ゴロ'); endAB(); break;
+    }
     case 'fo':
     case 'flyout':  if(batter){batter.ab++;} G.outs++;G.balls=0;G.strikes=0; trackPitcher('out'); logText=`${bn} フライアウト`; pushAtBat('フライ'); endAB(); break;
     case 'k':
@@ -2772,6 +2788,7 @@ function handleResult(type){
   pushLog(inn,logText,logCls);
   checkInningEnd();
   renderGameUI();
+  _autoSaveInProgress();
 }
 
 function advAllRunners(n){
@@ -2936,6 +2953,20 @@ function _pushAtBatGlobal(result, rbi, snapBalls, snapStrikes, snapOuts, snapBas
     pitcherPitchCount:G.pitchCount[G.fielding],
   });
 }
+
+let _goMode=null;
+function showGroundoutRunnerPopup(){
+  const runners = G.bases.map((r,i)=>r?`${['一','二','三'][i]}塁:${r}`:null).filter(Boolean);
+  const bt='width:100%;margin-bottom:.4rem';
+  showPopup('<h3>🔴 ゴロアウト</h3>'
+    +'<div style="font-size:.73rem;color:var(--muted);margin-bottom:.8rem">🏃 '+runners.join('　')+'<br>走者はどうなりましたか？</div>'
+    +'<button class="btn btn-ghost" style="'+bt+'" onclick="_execGO(\'hold\')">打者アウト・走者そのまま</button>'
+    +'<button class="btn btn-b" style="'+bt+'" onclick="_execGO(\'adv\')">打者アウト・走者1つ進塁</button>'
+    +'<button class="btn btn-r" style="'+bt+'" onclick="closePopup();showDPPopup()">🔴🔴 ゲッツー（誰がアウト？）</button>'
+    +'<button class="btn btn-y" style="'+bt+'" onclick="closePopup();showFCPopup()">🔀 走者アウト・打者出塁（FC）</button>'
+    +'<button class="btn btn-ghost" style="width:100%;margin-top:.3rem" onclick="closePopup()">キャンセル</button>');
+}
+function _execGO(mode){ closePopup(); _goMode=mode; handleResult('groundout'); }
 
 function showDPPopup(){
   const runners = G.bases.map((r,i)=>r?{name:r,base:i}:null).filter(Boolean);
@@ -5027,7 +5058,11 @@ function _autoSaveInProgress(){
       atBatLog: [...G.atBatLog], batFirst: G.batFirst,
       pitcherLog: [...G.pitcherLog],
       pitchLog: [...G.pitchLog],
-      gameNote: G.gameNote||''
+      gameNote: G.gameNote||'',
+      state: {inning:G.inning,half:G.half,outs:G.outs,balls:G.balls,strikes:G.strikes,
+        bases:[...G.bases],batting:G.batting,fielding:G.fielding,
+        atBatOrder:{...G.atBatOrder},maxInnings:G.maxInnings,
+        tiebreakFrom:G.tiebreakFrom,tiebreakType:G.tiebreakType}
     };
     const games = loadGames();
     const ei = games.findIndex(g => g.id === G.gameId);
