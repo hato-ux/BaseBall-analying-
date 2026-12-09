@@ -193,6 +193,40 @@ nav::-webkit-scrollbar{display:none;}
   .saber-grid{grid-template-columns:repeat(2,1fr);}
   .pit-input-row{grid-template-columns:1fr repeat(5,44px);}
 }
+
+/* ── 試合画面：1画面フィット ── */
+#page-game.active{padding:.4rem .6rem;max-width:1100px;}
+#page-game .gm-left,#page-game .gm-right{min-width:0;}
+#page-game .card{padding:.4rem .55rem!important;margin-bottom:.35rem!important;border-radius:10px;}
+#page-game .sb{margin-bottom:.35rem!important;}
+#page-game .sb-c{padding:.22rem .1rem;}
+#page-game .sb-row{font-size:.72rem;}
+#page-game #game-note-bar{margin-bottom:.35rem!important;padding:.25rem .5rem!important;}
+#page-game .inn-row{margin-bottom:.3rem!important;flex-wrap:nowrap!important;}
+#page-game .diamond{width:84px;height:84px;}
+#page-game .base{width:18px;height:18px;}
+#page-game .cg{padding:.2rem .4rem;}
+#page-game .bp-row{margin-bottom:.35rem!important;}
+#page-game .batter-box,#page-game .pitcher-box{padding:.4rem .6rem!important;}
+#page-game .batter-name,#page-game .pitcher-box .pname{font-size:.95rem!important;letter-spacing:1px;}
+#page-game .batter-box .btn,#page-game .pitcher-box .btn{padding:.12rem .4rem!important;}
+#page-game .pitch-card > div{margin-bottom:.3rem!important;}
+#page-game #pitch-type-row{gap:.2rem!important;}
+#page-game #pitch-type-row > *{padding:.2rem .45rem!important;font-size:.7rem!important;}
+#page-game .zone-wrap{position:relative;width:var(--zs);height:var(--zs);flex-shrink:0;}
+#page-game .zone-grid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;width:100%;height:100%;}
+#page-game{--zs:min(44vw,calc(100dvh - 400px),220px);}
+#page-game .play-card #inline-play-btns{gap:.2rem!important;}
+#page-game .play-card #inline-play-btns > *{padding:.2rem .4rem!important;font-size:.68rem!important;}
+#page-game .ops-row .btn{padding:.2rem .6rem;}
+@media(min-width:760px){
+  #page-game.active{display:grid;grid-template-columns:minmax(300px,.85fr) 1.15fr;gap:.6rem;align-items:start;height:calc(100dvh - 110px);overflow:hidden;}
+  #page-game{--zs:min(34vw,calc(100dvh - 330px),260px);}
+  #page-game .gm-right{overflow-y:auto;max-height:100%;}
+}
+@media(max-height:700px) and (max-width:759px){
+  #page-game .lbl-sm,#page-game .pitch-card [style*="PITCH LOCATION"]{display:none;}
+}
 /* ── スコアブック ── */
 .sbk-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
 .sbk-table{border-collapse:collapse;min-width:100%;font-size:0.77rem;}
@@ -493,8 +527,9 @@ nav::-webkit-scrollbar{display:none;}
 
 <!-- GAME -->
 <div class="page" id="page-game">
+<div class="gm-left">
   <!-- スコアボード -->
-  <div class="sb" style="margin-bottom:.7rem">
+  <div class="sb" id="game-sb" style="margin-bottom:.7rem">
     <div class="sb-row sb-hd">
       <div class="sb-c tn">チーム</div>
       <div class="sb-c">1</div><div class="sb-c">2</div><div class="sb-c">3</div><div class="sb-c">4</div><div class="sb-c">5</div>
@@ -511,7 +546,7 @@ nav::-webkit-scrollbar{display:none;}
   </div>
 
   <!-- イニング/カウント/ベース -->
-  <div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.7rem;flex-wrap:wrap">
+  <div class="inn-row" style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.7rem;flex-wrap:wrap">
     <div>
       <div style="font-family:'Bebas Neue',sans-serif;font-size:1.2rem;color:var(--blue)" id="inn-label">1回表</div>
       <div id="next-batter-lbl" style="font-size:.6rem;color:var(--muted);margin-top:.1rem"></div>
@@ -528,7 +563,7 @@ nav::-webkit-scrollbar{display:none;}
   </div>
 
   <!-- 打者/投手 -->
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.7rem">
+  <div class="bp-row" style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.7rem">
     <div class="batter-box" style="margin:0">
       <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.15rem">
         <div style="font-size:.55rem;color:var(--muted);letter-spacing:2px">NOW BATTING</div>
@@ -553,8 +588,9 @@ nav::-webkit-scrollbar{display:none;}
     </div>
   </div>
 
+</div><div class="gm-right">
   <!-- ═══ 配球入力エリア ═══ -->
-  <div class="card" style="padding:.6rem .7rem;margin-bottom:.6rem">
+  <div class="card pitch-card" style="padding:.6rem .7rem;margin-bottom:.6rem">
     <!-- 球種選択 -->
     <div style="font-size:.6rem;color:var(--muted);letter-spacing:2px;margin-bottom:.4rem">PITCH TYPE</div>
     <div id="pitch-type-row" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.6rem"></div>
@@ -572,7 +608,7 @@ nav::-webkit-scrollbar{display:none;}
     <div style="font-size:.6rem;color:var(--muted);letter-spacing:2px;margin-bottom:.35rem">PITCH LOCATION — タップして投球を記録</div>
     <div style="display:flex;gap:.8rem;align-items:flex-start;justify-content:center;flex-wrap:wrap">
       <!-- 5x5グリッド（キャッチャー目線） -->
-      <div style="position:relative;width:220px;height:220px;flex-shrink:0">
+      <div class="zone-wrap">
         <!-- 背景SVG：ピッチャーシルエット＋ホームベース（キャッチャー目線） -->
         <svg viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg"
           style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0">
@@ -637,7 +673,7 @@ nav::-webkit-scrollbar{display:none;}
             <path d="M2,14 Q4,22 4,30" stroke="rgba(255,255,255,0.3)" stroke-width="1.5" fill="none"/>
           </g>
         </svg>
-        <div id="inline-zone-grid" style="position:relative;z-index:1;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;width:220px;height:220px"></div>
+        <div id="inline-zone-grid" class="zone-grid"></div>
       </div>
       <!-- 打席内投球一覧 -->
       <div style="flex:1;min-width:80px">
@@ -649,17 +685,18 @@ nav::-webkit-scrollbar{display:none;}
   </div>
 
   <!-- 試合進行ボタン -->
-  <div class="card" style="padding:.5rem .7rem;margin-bottom:.6rem">
-    <div style="font-size:.6rem;color:var(--muted);letter-spacing:2px;margin-bottom:.4rem">PLAY</div>
+  <div class="card play-card" style="padding:.5rem .7rem;margin-bottom:.6rem">
+    <div class="lbl-sm" style="font-size:.6rem;color:var(--muted);letter-spacing:2px;margin-bottom:.4rem">PLAY</div>
     <div id="inline-play-btns" style="display:flex;flex-wrap:wrap;gap:.35rem"></div>
   </div>
 
   <!-- その他操作 -->
-  <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+  <div class="ops-row" style="display:flex;gap:.4rem;flex-wrap:wrap">
     <button class="btn btn-g btn-sm" onclick="showSubPopup()">🔄 選手交代</button>
     <button class="btn btn-b btn-sm" onclick="endGameManually()">🏁 試合終了</button>
     <button class="btn btn-ghost btn-sm" onclick="undoLast()">↩ 取消</button>
   </div>
+</div>
 </div>
 
 <!-- HISTORY -->
