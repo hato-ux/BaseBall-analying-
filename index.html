@@ -840,12 +840,12 @@ async function _sbGet(table, id) {
     const r = await fetch(`${_SB_URL}/rest/v1/${table}?id=eq.${id}&select=data`,
       {headers: _SB_HDR, signal: ctrl.signal});
     clearTimeout(timer);
-    if(!r.ok) return null;
+    if(!r.ok) return undefined;          // テーブルなし／通信エラー
     const rows = await r.json();
-    return rows.length ? rows[0].data : null;
+    return rows.length ? rows[0].data : null;   // null=クラウドに未保存
   } catch(e) {
     clearTimeout(timer);
-    return null;
+    return undefined;
   }
 }
 
@@ -856,7 +856,8 @@ async function _sbSet(table, id, data) {
     headers: {..._SB_HDR, 'Prefer': 'resolution=merge-duplicates'},
     body
   });
-  return r.ok;
+  if(!r.ok) throw new Error('Supabase保存失敗 '+table+' '+r.status);
+  return true;
 }
 
 // ─── 初期ロード（起動時に一括取得） ───
@@ -879,8 +880,18 @@ async function initSupabase() {
     if(sbCareer) { _cacheCareer  = sbCareer;  try{localStorage.setItem(CAREER_KEY,   JSON.stringify(sbCareer));}catch(e){} }
     if(sbTeams)  { _cacheTeams   = sbTeams;   try{localStorage.setItem(TEAMS_KEY,    JSON.stringify(sbTeams));}catch(e){}  }
     if(sbSched)  { _cacheSchedule= sbSched;   try{localStorage.setItem(SCHEDULE_KEY, JSON.stringify(sbSched));}catch(e){}  }
-    _sbReady = true;
-    console.log('✅ Supabase接続成功');
+    // 4つとも応答（undefined=エラー）しなければ未接続扱い
+    _sbReady = [sbGames,sbCareer,sbTeams,sbSched].every(v=>v!==undefined);
+    if(_sbReady){
+      // クラウドに未保存で端末にデータがある分は初回アップロード
+      try{
+        if(sbGames===null   && _cacheGames  && _cacheGames.length)             await _sbSet('games','main',_cacheGames);
+        if(sbCareer===null  && _cacheCareer && Object.keys(_cacheCareer).length) await _sbSet('career','main',_cacheCareer);
+        if(sbTeams===null   && _cacheTeams  && _cacheTeams.length)              await _sbSet('teams','main',_cacheTeams);
+        if(sbSched===null   && _cacheSchedule)                                  await _sbSet('schedule','main',_cacheSchedule);
+      }catch(e){ console.warn('初回アップロード失敗',e); }
+    }
+    console.log(_sbReady?'✅ Supabase接続成功':'⚠️ Supabase未接続');
   } catch(e) {
     console.warn('⚠️ Supabase接続失敗、ローカルデータを使用');
     _sbReady = false;
