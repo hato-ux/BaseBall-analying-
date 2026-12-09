@@ -1867,9 +1867,10 @@ function renderPitcherBox(){
   const pit=getCurrentPitcher();
   if(!pit){document.getElementById('pitcher-name').textContent='（投手未登録）';document.getElementById('pitcher-stats-lbl').innerHTML='';return;}
   const _pname=document.getElementById('pitcher-name');if(_pname)_pname.textContent=`${pit.num?'#'+pit.num+' ':''}${pit.name}`;
-  const era  = pit.ip>0 ? ((pit.er*9)/pit.ip).toFixed(2) : '---';
-  const whip = pit.ip>0 ? (((pit.ha||0)+(pit.pbb||0))/pit.ip).toFixed(2) : '---';
-  const k9   = pit.ip>0 ? (((pit.pk||0)*9)/pit.ip).toFixed(1) : '---';
+  const _ir  = ipReal(pit.ip);
+  const era  = _ir>0 ? ((pit.er*9)/_ir).toFixed(2) : '---';
+  const whip = _ir>0 ? (((pit.ha||0)+(pit.pbb||0))/_ir).toFixed(2) : '---';
+  const k9   = _ir>0 ? (((pit.pk||0)*9)/_ir).toFixed(1) : '---';
   const pitches = (G.pitchCount&&G.pitchCount[G.fielding])||0;
   const pitHand = pit.throws ? pit.throws+'投' : '';
   const _pstats=document.getElementById('pitcher-stats-lbl');
@@ -2722,7 +2723,7 @@ function handleResult(type){
       if(batter){batter.ab++;batter.h++;batter.b3++;} runs=advBatter(3); logText=bn+' 三塁打'; logCls='hit'; pushAtBat('3B'); endAB(); break;
     case 'hr':
     case 'homerun':
-      if(batter){batter.ab++;batter.h++;batter.hr++;} trackPitcher('hit');
+      if(batter){batter.ab++;batter.h++;batter.hr++;} trackPitcher('hit'); {const _hp=getCurrentPitcher(); if(_hp) _hp.hrA=(_hp.hrA||0)+1;}
       runs=advBatter(4); logText=bn+' 本塁打🔥'; logCls='hr'; pushAtBat('HR'); endAB(); toast('💥 ホームラン！'+bn+'！'); break;
     // ── 四死球 ──
     case 'bb':
@@ -3538,13 +3539,14 @@ function mergeCareer(record){
       const key = `${tname}__${p.num||'0'}__${p.name}`;
       if(!career[key]) career[key]={name:p.name,num:p.num,pos:p.pos,isPitcher:p.isPitcher,
         teamKey:tname,games:0,
-        ab:0,h:0,b2:0,b3:0,hr:0,bb:0,rbi:0,k:0,sb:0,ip:0,er:0,ha:0,pbb:0,pk:0,
+        ab:0,h:0,b2:0,b3:0,hr:0,bb:0,hbp:0,sf:0,sac:0,rbi:0,k:0,sb:0,ip:0,er:0,ha:0,pbb:0,pk:0,hrA:0,
         teams:[]};
       const c=career[key];
       if(p.ab>0||p.bb>0||p.ip>0||p.sb>0)c.games++;
       c.ab+=p.ab||0;c.h+=p.h||0;c.b2+=p.b2||0;c.b3+=p.b3||0;
       c.hr+=p.hr||0;c.bb+=p.bb||0;c.rbi+=p.rbi||0;c.k+=p.k||0;c.sb+=p.sb||0;
-      c.ip = parseFloat(((c.ip||0) + (p.ip||0)).toFixed(1));
+      c.ip = ipAdd(c.ip||0, p.ip||0);
+      c.hbp=(c.hbp||0)+(p.hbp||0);c.sf=(c.sf||0)+(p.sf||0);c.sac=(c.sac||0)+(p.sac||0);c.hrA=(c.hrA||0)+(p.hrA||0);
       c.er+=p.er||0;c.ha+=p.ha||0;c.pbb+=p.pbb||0;c.pk+=p.pk||0;
       c.num=p.num;c.pos=p.pos;c.isPitcher=p.isPitcher;
       if(!c.teams) c.teams=[];
@@ -3682,7 +3684,7 @@ function _buildGameDetailHTML(g, gi, hs, as){
       // 投球回はlineupのipを使う（pitchingTableではatBatLogから算出困難）
       const ip  = p.ip||0;
       const er  = p.er||0;
-      const era = ip>0?(er*9/ip).toFixed(2):'---';
+      const era = ipReal(ip)>0?(er*9/ipReal(ip)).toFixed(2):'---';
       const sub = p.subIn?`<span style="font-size:.55rem;color:var(--green)">(継)</span>`:'';
       return `<tr>
         <td style="font-size:.68rem;color:var(--muted)">${p.num?'#'+p.num:''}</td>
@@ -3852,7 +3854,7 @@ function addSampleGame(){
             for(let i=0;i<3;i++){ if(bases[i]&&f){ if(i+1>=3) addRun(bases[i]); else nb[i+1]=bases[i]; } else { if(bases[i]) nb[i]=bases[i]; f=false; } }
             nb[0]=bn;bases=nb;text=`${bn} 四球`;cls='bb';break;}
           case 'H': case '2B': case '3B': case 'HR': {
-            bat.ab++;pit.ha++;bat.h++; const n={H:1,'2B':2,'3B':3,HR:4}[res];
+            bat.ab++;pit.ha++;bat.h++; if(res==='HR') pit.hrA=(pit.hrA||0)+1; const n={H:1,'2B':2,'3B':3,HR:4}[res];
             if(res==='2B')bat.b2++; if(res==='3B')bat.b3++; if(res==='HR')bat.hr++;
             const nb=[null,null,null];
             for(let i=2;i>=0;i--) if(bases[i]){ let d=i+n; if(res==='H'&&i===1&&rnd()<.5) d=3; if(res==='2B'&&i===0&&rnd()<.4) d=2; if(d>=3) addRun(bases[i]); else nb[d]=bases[i]; }
@@ -3960,7 +3962,7 @@ function exportGamePDF(gi){
       const pbb = pLogs.filter(a=>['BB','HBP','CI'].includes(a.result)).length;
       const ip  = p.ip||0;
       const er  = p.er||0;
-      const era = ip>0?(er*9/ip).toFixed(2):'---';
+      const era = ipReal(ip)>0?(er*9/ipReal(ip)).toFixed(2):'---';
       const pitches = (g.pitchCount||{})[side]||0;
       return `<tr>
         <td>${p.num?'#'+p.num:''}</td>
@@ -4621,11 +4623,11 @@ function renderCareer(type){
       <div class="card-t">通算打撃成績 <span style="color:var(--accent);margin-left:.4rem">${filterLabel}</span></div>
       <table class="tbl"><thead><tr><th>#</th><th>名前</th><th>チーム</th><th>POS</th><th>試合</th><th>打席</th><th>打数</th><th>安打</th><th>2B</th><th>3B</th><th>HR</th><th>打点</th><th>BB</th><th>K</th><th>SB</th><th>打率</th><th>出塁率</th><th>長打率</th><th>OPS</th></tr></thead>
       <tbody>${bat.map(p=>{
-        const pa=p.ab+p.bb,b1=Math.max(0,p.h-p.b2-p.b3-p.hr),tb=b1+p.b2*2+p.b3*3+p.hr*4;
+        const bc=batCalc(p),pa=bc.pa;
         const avg=p.ab>0?(p.h/p.ab).toFixed(3):'---';
-        const obp=pa>0?((p.h+p.bb)/pa).toFixed(3):'---';
-        const slg=p.ab>0?(tb/p.ab).toFixed(3):'---';
-        const ops=pa>0&&p.ab>0?((p.h+p.bb)/pa+tb/p.ab).toFixed(3):'---';
+        const obp=bc.obpDen>0?bc.obp.toFixed(3):'---';
+        const slg=p.ab>0?bc.slg.toFixed(3):'---';
+        const ops=bc.obpDen>0&&p.ab>0?(bc.obp+bc.slg).toFixed(3):'---';
         const an=parseFloat(avg);
         const tb2=(p.teams||[]).map(t=>`<span style="font-size:.6rem;background:rgba(77,166,255,.15);border:1px solid var(--blue);color:var(--blue);border-radius:4px;padding:.1rem .3rem;margin-right:.2rem">${t}</span>`).join('');
         return `<tr><td><span class="hl y">${p.num||'-'}</span></td>
@@ -4643,14 +4645,15 @@ function renderCareer(type){
   } else {
     const pit=players.filter(p=>p.ip>0);
     if(!pit.length){el.innerHTML=`<div style="color:var(--muted);text-align:center;padding:2rem">「${filterLabel}」の投手データなし</div>`;return;}
-    pit.sort((a,b)=>(a.er*9/Math.max(a.ip,.1))-(b.er*9/Math.max(b.ip,.1)));
+    pit.sort((a,b)=>(a.er*9/Math.max(ipReal(a.ip),.1))-(b.er*9/Math.max(ipReal(b.ip),.1)));
     el.innerHTML=`<div class="card" style="overflow-x:auto">
       <div class="card-t">通算投手成績 <span style="color:var(--accent);margin-left:.4rem">${filterLabel}</span></div>
       <table class="tbl"><thead><tr><th>#</th><th>名前</th><th>チーム</th><th>試合</th><th>投球回</th><th>被安打</th><th>奪三振</th><th>四球</th><th>自責点</th><th>ERA</th><th>WHIP</th><th>K/9</th></tr></thead>
       <tbody>${pit.map(p=>{
-        const era=p.ip>0?((p.er*9)/p.ip).toFixed(2):'---';
-        const whip=p.ip>0?((p.ha+p.pbb)/p.ip).toFixed(2):'---';
-        const k9=p.ip>0?((p.pk*9)/p.ip).toFixed(1):'---';
+        const _ir=ipReal(p.ip);
+        const era=_ir>0?((p.er*9)/_ir).toFixed(2):'---';
+        const whip=_ir>0?((p.ha+p.pbb)/_ir).toFixed(2):'---';
+        const k9=_ir>0?((p.pk*9)/_ir).toFixed(1):'---';
         const en=parseFloat(era);
         const tb2=(p.teams||[]).map(t=>`<span style="font-size:.6rem;background:rgba(77,166,255,.15);border:1px solid var(--blue);color:var(--blue);border-radius:4px;padding:.1rem .3rem;margin-right:.2rem">${t}</span>`).join('');
         return `<tr><td><span class="hl y">${p.num||'-'}</span></td><td><strong>${p.name}</strong></td>
@@ -4665,12 +4668,12 @@ function renderCareer(type){
 
 function showPlayerDetail(name){
   const career=loadCareer(),p=career[name];if(!p)return;
-  const pa=p.ab+p.bb,b1=Math.max(0,p.h-p.b2-p.b3-p.hr),tb=b1+p.b2*2+p.b3*3+p.hr*4;
+  const bc=batCalc(p),b1=bc.b1;
   const avg=p.ab>0?(p.h/p.ab).toFixed(3):'---';
-  const obp=pa>0?((p.h+p.bb)/pa).toFixed(3):'---';
-  const slg=p.ab>0?(tb/p.ab).toFixed(3):'---';
-  const ops=pa>0&&p.ab>0?((p.h+p.bb)/pa+tb/p.ab).toFixed(3):'---';
-  const woba=pa>0?((0.69*p.bb+0.89*b1+1.27*p.b2+1.62*p.b3+2.10*p.hr)/pa).toFixed(3):'---';
+  const obp=bc.obpDen>0?bc.obp.toFixed(3):'---';
+  const slg=p.ab>0?bc.slg.toFixed(3):'---';
+  const ops=bc.obpDen>0&&p.ab>0?(bc.obp+bc.slg).toFixed(3):'---';
+  const woba=bc.obpDen>0?((0.69*p.bb+0.72*bc.hbp+0.89*b1+1.27*p.b2+1.62*p.b3+2.10*p.hr)/bc.obpDen).toFixed(3):'---';
   showPopup(`<h3>${p.num?'#'+p.num+' ':''}${p.name}</h3>
     <div style="font-size:.72rem;color:var(--muted);margin-bottom:1rem">${p.pos} | ${p.games||0}試合</div>
     <div class="sm-grid" style="grid-template-columns:repeat(3,1fr)">
@@ -4740,7 +4743,7 @@ function renderSaber(type){
   } else {
     const pit=players.filter(p=>p.ip>=1);
     if(!pit.length){el.innerHTML=`<div style="color:var(--muted);text-align:center;padding:2rem">「${filterLabel}」の投手データが足りません（最低1回）</div>`;return;}
-    pit.sort((a,b)=>(a.er*9/Math.max(a.ip,.1))-(b.er*9/Math.max(b.ip,.1)));
+    pit.sort((a,b)=>(a.er*9/Math.max(ipReal(a.ip),.1))-(b.er*9/Math.max(ipReal(b.ip),.1)));
     const teamTag=(p)=>(p.teams||[]).map(t=>`<span style="font-size:.58rem;background:rgba(77,166,255,.15);border:1px solid var(--blue);color:var(--blue);border-radius:4px;padding:.05rem .25rem;margin-right:.2rem">${t}</span>`).join('');
     el.innerHTML=`<div style="font-size:.72rem;color:var(--muted);margin-bottom:.6rem">表示中: <strong style="color:var(--accent)">${filterLabel}</strong></div>`+pit.map(p=>{
       const s=saberPitching(p);
@@ -4772,24 +4775,35 @@ function rb(v,thr,labels,hi=true){
   else  {for(let i=0;i<thr.length;i++) if(v<=thr[i]) return `<span class="${cls[i]}">${em[i]} ${labels[i]}</span>`;}
   return `<span class="${cls[3]}">${em[3]} ${labels[labels.length-1]}</span>`;
 }
+// 投球回表記(6.1=6回1/3)を実数の回数に変換／加算
+function ipReal(ip){ ip=ip||0; const w=Math.floor(ip+1e-9); return w+Math.round((ip-w)*10)/3; }
+function ipAdd(a,b){ const o=Math.round(ipReal(a)*3)+Math.round(ipReal(b)*3); return parseFloat((Math.floor(o/3)+(o%3)*0.1).toFixed(1)); }
+// 打撃の打席・出塁率の共通計算（死球・犠打・犠飛込み）
+function batCalc(p){
+  const hbp=p.hbp||0,sf=p.sf||0,sac=p.sac||0;
+  const pa=p.ab+p.bb+hbp+sac;
+  const obpDen=p.ab+p.bb+hbp+sf;
+  const b1=Math.max(0,p.h-p.b2-p.b3-p.hr),tb=b1+p.b2*2+p.b3*3+p.hr*4;
+  return{pa,obpDen,b1,tb,hbp,obp:obpDen>0?(p.h+p.bb+hbp)/obpDen:0,slg:p.ab>0?tb/p.ab:0};
+}
 function saberBatting(p){
-  const pa=p.ab+p.bb,b1=Math.max(0,p.h-p.b2-p.b3-p.hr),tb=b1+p.b2*2+p.b3*3+p.hr*4;
-  const obp=pa>0?(p.h+p.bb)/pa:0,slg=p.ab>0?tb/p.ab:0;
-  const ops=(obp+slg).toFixed(3);
-  const woba=pa>0?(0.69*p.bb+0.89*b1+1.27*p.b2+1.62*p.b3+2.10*p.hr)/pa:0;
-  const babipDen=p.ab-p.k-p.hr; const babip=babipDen>0?(p.h-p.hr)/(babipDen):0;
-  const wraa=((woba-0.320)/1.15)*pa;
+  const c=batCalc(p),pa=c.pa,b1=c.b1;
+  const ops=(c.obp+c.slg).toFixed(3);
+  const woba=c.obpDen>0?(0.69*p.bb+0.72*c.hbp+0.89*b1+1.27*p.b2+1.62*p.b3+2.10*p.hr)/c.obpDen:0;
+  const babipDen=p.ab-p.k-p.hr+(p.sf||0); const babip=babipDen>0?(p.h-p.hr)/(babipDen):0;
+  const wraa=((woba-0.320)/1.15)*c.obpDen;
   return{ops,woba:woba.toFixed(3),babip:babip.toFixed(3),
     wraa:(wraa>=0?'+':'')+wraa.toFixed(1),
     kpct:pa>0?(p.k/pa*100).toFixed(1):'0.0',
     bbpct:pa>0?(p.bb/pa*100).toFixed(1):'0.0'};
 }
 function saberPitching(p){
-  const era=p.ip>0?(p.er*9/p.ip):0;
-  const fip=p.ip>0?Math.max(0,(13*(p.hr||0)+3*(p.pbb||0)-2*(p.pk||0))/p.ip+3.10):0;
-  const k9=p.ip>0?(p.pk||0)*9/p.ip:0;
-  const bb9=p.ip>0?(p.pbb||0)*9/p.ip:0;
-  const whip=p.ip>0?((p.ha||0)+(p.pbb||0))/p.ip:0;
+  const ir=ipReal(p.ip);
+  const era=ir>0?(p.er*9/ir):0;
+  const fip=ir>0?Math.max(0,(13*(p.hrA||0)+3*(p.pbb||0)-2*(p.pk||0))/ir+3.10):0;
+  const k9=ir>0?(p.pk||0)*9/ir:0;
+  const bb9=ir>0?(p.pbb||0)*9/ir:0;
+  const whip=ir>0?((p.ha||0)+(p.pbb||0))/ir:0;
   const erapp=era>0?Math.round(4.0/era*100):0;
   return{era:era.toFixed(2),fip:fip.toFixed(2),k9:k9.toFixed(1),bb9:bb9.toFixed(1),whip:whip.toFixed(2),erapp:String(erapp)};
 }
