@@ -2166,23 +2166,33 @@ function execUncaughtK(result){
   const batter=G.lineup[team][idx];
   const bn=batter?(batter.name||'打者'):'打者';
   const inn=`${G.inning}回${G.half==='top'?'表':'裏'}`;
+  const _sb=G.balls,_ss=G.strikes,_so=G.outs,_sbs=G.bases.map(b=>b?1:0).join(''),_sr=G.bases.filter(b=>b!==null).length;
   G.strikes=0; G.balls=0;
   if(batter){batter.ab++;batter.k=(batter.k||0)+1;}
+  trackPitcher('k');
+  _pushAtBatGlobal('K',0,_sb,_ss,_so,_sbs,_sr);
   if(result==='reach'){
-    // 走者を1つずつ進める（強制進塁）
+    // 強制進塁のみ（一塁走者がいる場合に限り押し出される）
     let runs=0;
     const nb=[...G.bases];
-    for(let i=2;i>=0;i--){if(nb[i]!==null){if(i+1>=3){runs++;addRun(team,nb[i]);}else{nb[i+1]=nb[i];}nb[i]=null;}}
+    if(nb[0]!==null){
+      let i=0; while(i<3&&nb[i]!==null) i++;   // 連続して詰まっている塁の先頭の空き
+      for(let j=i;j>=1;j--){
+        if(j>=3){ runs++; addRun(team,nb[2]); }
+        else nb[j]=nb[j-1];
+      }
+    }
     nb[0]=bn; G.bases=nb;
     if(runs>0)toast(`🏃 ${runs}点入りました！`);
-    pushLog(inn,`🌀 振り逃げ ${bn} 出塁`,'sp');
+    pushLog(inn,`🌀 振り逃げ ${bn} 出塁`+(runs?` (${runs}点)`:''),'sp');
     G.atBatOrder[team]++;
     _atBatPitches=[];
-    closePopup(); renderGameUI();
+    closePopup(); checkInningEnd(); renderGameUI();
   } else {
     G.outs++;
     trackPitcher('out');
     pushLog(inn,`🌀 振り逃げ ${bn} アウト`,'out');
+    G.atBatOrder[team]++;
     _atBatPitches=[];
     closePopup(); checkInningEnd(); renderGameUI();
   }
@@ -2197,6 +2207,7 @@ function execIFF(){
   const bn=batter?(batter.name||'打者'):'打者';
   const inn=`${G.inning}回${G.half==='top'?'表':'裏'}`;
   if(batter){batter.ab++;}
+  _pushAtBatGlobal('フライ',0);
   G.outs++; G.balls=0; G.strikes=0;
   trackPitcher('out');
   pushLog(inn,`☁️ インフィールドフライ ${bn} アウト`,'out');
@@ -2628,6 +2639,7 @@ function undoLast(){
 function handleResult(type){
   if(G.gameOver){toast('試合終了しています');return;}
   saveHistory();
+  const _abLen=G.atBatLog.length;
   const team=G.batting;
   const idx=getActiveBatterIdx(team);
   const batter=G.lineup[team][idx];
@@ -2786,7 +2798,14 @@ function handleResult(type){
       pushAtBat('BB'); endAB(); break;
   }
 
-  if(runs>0){logText+=` (${runs}点)`;if(batter)batter.rbi+=runs;toast(`🏃 ${runs}点入りました！`);}
+  if(runs>0){
+    logText+=` (${runs}点)`;toast(`🏃 ${runs}点入りました！`);
+    // 打点は打席結果のときだけ（ボーク等の失点は打点にしない）／打席ログにも反映
+    if(G.atBatLog.length>_abLen){
+      if(batter)batter.rbi+=runs;
+      const _l=G.atBatLog[G.atBatLog.length-1]; if(_l) _l.rbi=runs;
+    }
+  }
   pushLog(inn,logText,logCls);
   checkInningEnd();
   renderGameUI();
@@ -2839,11 +2858,30 @@ function getActiveBatterIdx(team){
 }
 function pushLog(inn,text,cls){G.log.unshift({inn,text,cls});}
 
+// サヨナラ／後攻リードでの最終回表終了を判定（終了したらtrue）
+function _checkGameEnd(afterTopEnd){
+  if(G.gameOver||!G.started) return false;
+  const maxInn=G.maxInnings||9;
+  const botTeam=G.batFirst==='away'?'home':'away', topTeam=G.batFirst;
+  const bs=sumArr(G.scores[botTeam]), ts=sumArr(G.scores[topTeam]);
+  if(afterTopEnd){
+    // 最終回以降の表が終わって後攻がリード → 裏は行わず終了
+    if(G.inning>=maxInn && bs>ts){ pushLog(`${G.inning}回表`,'--- 試合終了（後攻リード）---','out'); finishGame(); return true; }
+    return false;
+  }
+  // 裏の攻撃中に後攻が勝ち越し → サヨナラ
+  if(G.half==='bot' && G.inning>=maxInn && bs>ts){
+    pushLog(`${G.inning}回裏`,'🎉 サヨナラ！','hr'); finishGame(); return true;
+  }
+  return false;
+}
 function checkInningEnd(){
+  if(_checkGameEnd(false)) return;
   if(G.outs<3)return;
   pushLog(`${G.inning}回${G.half==='top'?'表':'裏'}`,'--- 3アウト チェンジ ---','out');
   G.outs=0;G.balls=0;G.strikes=0;G.bases=[null,null,null];
   if(G.half==='top'){
+    if(_checkGameEnd(true)) return;
     G.half='bot';
     const newBat=G.batting==='home'?'away':'home';
     G.batting=newBat;
@@ -3409,7 +3447,7 @@ function finishGame(){
     log:[...G.log],pitchCount:{...G.pitchCount},winner,
     atBatLog:[...G.atBatLog],batFirst:G.batFirst,
     pitcherLog:[...G.pitcherLog],
-    pitchLog:[...G.pitchLog]};
+    pitchLog:[...G.pitchLog],gameNote:G.gameNote||''};
   const games=loadGames();
   const ei=games.findIndex(g=>g.id===G.gameId);
   if(ei>=0)games[ei]=record;else games.push(record);
