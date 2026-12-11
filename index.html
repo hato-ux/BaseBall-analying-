@@ -3867,17 +3867,18 @@ function addSampleGame(){
   };
   const teams = {home:'関学大附', away:'サンプル高校'};
   const scores = {home:Array(9).fill(0), away:Array(9).fill(0)};
-  const atBatLog=[], pitchLog=[], log=[], pitchCount={home:0,away:0};
+  const atBatLog=[], pitchLog=[], log=[], pitchCount={home:0,away:0}, runLog=[], moveLog=[];
+  const FL={'1':'投手','2':'捕手','3':'一塁','4':'二塁','5':'三塁','6':'遊撃','7':'左翼','8':'中堅','9':'右翼'};
   const order={home:0,away:0};
   const batterIdxs = t => lineup[t].map((p,i)=>i).filter(i=>!lineup[t][i].isPitcher);
   const pitcherOf = t => lineup[t].find(p=>p.isPitcher);
   const types = ['fast','fast','fast','slider','curve','change','fork'];
-  const result = (t,inn,half,res,rbi,outs,balls,strikes,bases,pName,bi,bName)=>{
+  const result = (t,inn,half,res,rbi,outs,balls,strikes,bases,pName,bi,bName,fielder,chain)=>{
     const bp = lineup[t][bi];
     atBatLog.push({team:t,inning:inn,half,lineupIdx:bi,name:bName,result:res,rbi,outs,balls,strikes,
       baseState:bases.map(b=>b?1:0).join(''),runnersOn:bases.filter(Boolean).length,
       pitcherName:pName,pitcherThrows:'右',batterThrows:bp.throws,batterBats:bp.bats,
-      pitcherPitchCount:pitchCount[t==='home'?'away':'home']});
+      pitcherPitchCount:pitchCount[t==='home'?'away':'home'],fielder:fielder||'',chain:chain||''});
   };
   const genPitches = (t,inn,half,res,bName,pName)=>{
     const ft = t==='home'?'away':'home';
@@ -3928,16 +3929,28 @@ function addSampleGame(){
         else if(r<.77) res='ゴロ'; else res='フライ';
         let rbi=0, text='', cls='out', gOuts=0, runs=0;
         const snapOuts=outs, snapBases=[...bases];
-        const addRun=(nm,earned=true)=>{ scores[t][inn-1]++; runs++; if(earned) pit.er++; };
+        const addRun=(nm,earned=true)=>{ scores[t][inn-1]++; runs++; if(earned) pit.er++; runLog.push({team:t,inning:inn,half,name:nm,pitcher:pit.name}); };
+        const mv=(nm,from,to,how,by)=>moveLog.push({team:t,inning:inn,half,name:nm,from,to,how,by:by||''});
+        // 打席前の走塁（盗塁・暴投）
+        if(bases[0]&&!bases[1]&&outs<2&&rnd()<.07){ const rn=bases[0]; bases[1]=rn; bases[0]=null; mv(rn,1,2,'盗'); log.unshift({inn:innTxt,text:`🏃 ${rn} 盗塁成功（1→2塁）`,cls:'sp'}); }
+        else if(bases[1]&&!bases[2]&&rnd()<.04){ const rn=bases[1]; bases[2]=rn; bases[1]=null; mv(rn,2,3,'暴'); log.unshift({inn:innTxt,text:`${rn} ワイルドピッチで進塁`,cls:'sp'}); }
         if(res==='ゴロ'&&bases[0]&&outs<2&&rnd()<.25) res='DP';
         if(res==='フライ'&&bases[2]&&outs<2&&rnd()<.35) res='SF';
         const cnt=genPitches(t,inn,half,res==='DP'?'ゴロ':res==='SF'?'フライ':res,bn,pit.name);
         const outsBefore=outs;
+        let fld='',chain='';
+        const pk=n=>String(n)+FL[n];
+        if(res==='ゴロ'||res==='DP'){ const ch=pick(['6-3','4-3','5-3','3','6-4-3','4-6-3','5-4-3','1-3','3-1']); chain=ch; fld=pk(ch.split('-')[0]); }
+        else if(res==='フライ'||res==='SF') fld=pk(pick(['7','8','9','4','5','6','3','2']));
+        else if(['H','2B','3B'].includes(res)) fld=pk(pick(['6','5','4','3','7','8','9','7','8','9']));
+        else if(res==='HR') fld=pk(pick(['7','8','9']));
         switch(res){
           case 'K': bat.ab++;bat.k++;pit.pk++;outs++;gOuts=1;text=`${bn} 三振`;break;
           case 'BB': {bat.bb++;pit.pbb++;
             const nb=[null,null,null];let f=true;
             for(let i=0;i<3;i++){ if(bases[i]&&f){ if(i+1>=3) addRun(bases[i]); else nb[i+1]=bases[i]; } else { if(bases[i]) nb[i]=bases[i]; f=false; } }
+            snapBases.forEach((rn,i)=>{ if(!rn) return; const j=nb.indexOf(rn); if(j>=0&&j!==i) mv(rn,i+1,j+1,'四',bn); else if(j<0) mv(rn,i+1,4,'四',bn); });
+            mv(bn,0,1,'四',bn);
             nb[0]=bn;bases=nb;text=`${bn} 四球`;cls='bb';break;}
           case 'H': case '2B': case '3B': case 'HR': {
             bat.ab++;pit.ha++;bat.h++; if(res==='HR') pit.hrA=(pit.hrA||0)+1; const n={H:1,'2B':2,'3B':3,HR:4}[res];
@@ -3945,20 +3958,22 @@ function addSampleGame(){
             const nb=[null,null,null];
             for(let i=2;i>=0;i--) if(bases[i]){ let d=i+n; if(res==='H'&&i===1&&rnd()<.5) d=3; if(res==='2B'&&i===0&&rnd()<.4) d=2; if(d>=3) addRun(bases[i]); else nb[d]=bases[i]; }
             if(n>=4) addRun(bn); else nb[n-1]=bn;
+            snapBases.forEach((rn,i)=>{ if(!rn) return; const j=nb.indexOf(rn); if(j>=0) mv(rn,i+1,j+1,'安',bn); else mv(rn,i+1,4,'安',bn); });
+            mv(bn,0,n>=4?4:n,'安',bn);
             bases=nb; if(res==='HR') pit.ha=pit.ha;
             text=`${bn} ${{H:'単打','2B':'二塁打','3B':'三塁打',HR:'本塁打🔥'}[res]}`;cls=res==='HR'?'hr':'hit';
             if(res==='HR') bat.h=bat.h; break;}
           case 'ゴロ': {bat.ab++;outs++;gOuts=1;text=`${bn} ゴロアウト`;
-            if(outs<3&&hasR&&rnd()<.4){ const nb=[null,null,null]; for(let i=2;i>=0;i--) if(bases[i]){ if(i+1>=3) addRun(bases[i]); else nb[i+1]=bases[i]; } bases=nb; text+='（走者進塁）'; } break;}
+            if(outs<3&&hasR&&rnd()<.4){ const nb=[null,null,null]; for(let i=2;i>=0;i--) if(bases[i]){ if(i+1>=3) addRun(bases[i]); else nb[i+1]=bases[i]; } snapBases.forEach((rn,i)=>{ if(!rn) return; const j=nb.indexOf(rn); if(j>=0) mv(rn,i+1,j+1,'打',bn); else mv(rn,i+1,4,'打',bn); }); bases=nb; text+='（走者進塁）'; } break;}
           case 'フライ': bat.ab++;outs++;gOuts=1;text=`${bn} フライアウト`;break;
-          case 'DP': {bat.ab++;bat.dp++;const rn=bases[0];bases[0]=null;outs+=2;gOuts=2;text=`${bn} ゲッツー（${rn} アウト）`;break;}
-          case 'SF': {const rn=bases[2];bases[2]=null;outs++;gOuts=1;addRun(rn);bat.sac++;bat.sf++;text=`${bn} 犠飛（${rn} 生還）`;cls='hit';break;}
+          case 'DP': {bat.ab++;bat.dp++;const rn=bases[0];bases[0]=null;mv(rn,1,0,'打',bn);outs+=2;gOuts=2;text=`${bn} ゲッツー（${rn} アウト）`;break;}
+          case 'SF': {const rn=bases[2];bases[2]=null;outs++;gOuts=1;addRun(rn);mv(rn,3,4,'打',bn);bat.sac++;bat.sf++;text=`${bn} 犠飛（${rn} 生還）`;cls='hit';break;}
         }
         // 打点（併殺は付かない）
         if(runs>0&&res!=='DP'){ rbi=runs; bat.rbi+=runs; text+=` (${runs}点)`; }
         for(let k=0;k<gOuts;k++){ pit._outs++; }
         pit.ip=parseFloat((Math.floor(pit._outs/3)+(pit._outs%3)*0.1).toFixed(1));
-        result(t,inn,half,res,rbi,snapOuts,cnt.b,cnt.s,snapBases,pit.name,bi,bn);
+        result(t,inn,half,res,rbi,snapOuts,cnt.b,cnt.s,snapBases,pit.name,bi,bn,fld,chain);
         log.unshift({inn:innTxt,text,cls});
         order[t]++;
         if(outs>=3){ log.unshift({inn:innTxt,text:'--- 3アウト チェンジ ---',cls:'out'}); }
@@ -3969,7 +3984,7 @@ function addSampleGame(){
   const hs=scores.home.reduce((a,b)=>a+b,0), as=scores.away.reduce((a,b)=>a+b,0);
   const d=new Date(); const date=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   const record={id:Date.now(),date,stadium:'関学大附グランド',gameType:'紅白戦',teams,scores,lineup,log,pitchCount,
-    winner:hs>as?teams.home:as>hs?teams.away:'引分',atBatLog,batFirst:'away',pitcherLog:[],pitchLog,gameNote:'【サンプル試合】動作確認用。履歴から削除できます',_sample:true};
+    winner:hs>as?teams.home:as>hs?teams.away:'引分',atBatLog,runLog,moveLog,batFirst:'away',pitcherLog:[],pitchLog,gameNote:'【サンプル試合】動作確認用。履歴から削除できます',_sample:true};
   const games=loadGames(); games.push(record); saveGames(games);
   return record;
 }
