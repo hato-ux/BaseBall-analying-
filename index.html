@@ -944,7 +944,7 @@ const G = {
   atBatOrder:{home:0,away:0},
   log:[],pitchCount:{home:0,away:0},
   history:[],gameId:null,
-  atBatLog:[],runLog:[],
+  atBatLog:[],runLog:[],moveLog:[],
   pitcherLog:[],
   pitchLog:[],  // 配球記録 [{inning,half,pitcher,pitcherTeam,batter,batterTeam,zone,type,result,seq}]
 };
@@ -1625,7 +1625,7 @@ function startGame(){
   G.balls=0;G.strikes=0;G.outs=0;G.bases=[null,null,null];
   G.scores={home:Array(9).fill(0),away:Array(9).fill(0)};
   G.log=[];G.history=[];G.pitchCount={home:0,away:0};
-  G.atBatOrder={home:0,away:0};G.atBatLog=[];G.runLog=[];G.pitcherLog=[];G.pitchLog=[];
+  G.atBatOrder={home:0,away:0};G.atBatLog=[];G.runLog=[];G.moveLog=[];G._tk=null;G.pitcherLog=[];G.pitchLog=[];
   _atBatPitches=[];
   // nullスロットを除去して試合用配列に変換
   G.lineup.home = G.lineup.home.filter(p=>p!==null);
@@ -1715,6 +1715,7 @@ function resumeGame(gameId){
   G.pitchCount= {...(record.pitchCount||{home:0,away:0})};
   G.atBatLog  = [...(record.atBatLog||[])];
   G.runLog    = [...(record.runLog||[])];
+  G.moveLog   = [...(record.moveLog||[])];G._tk=null;
   G.batFirst  = record.batFirst||'away';
   G.pitcherLog= [...(record.pitcherLog||[])];
   G.pitchLog  = [...(record.pitchLog||[])];
@@ -1760,7 +1761,34 @@ function resumeGame(gameId){
 }
 
 // ═══════════════════ RENDER GAME UI ═══════════════════
+function _trackRunners(){
+  if(!G.started||G.gameOver) return;
+  G.moveLog=G.moveLog||[];
+  const key=G.inning+'-'+G.half;
+  const logN=G.log.length, runN=(G.runLog||[]).length;
+  const cur=G.bases.map(b=>b||null);
+  const tk=G._tk;
+  if(tk&&tk.key===key){
+    const newTxt=G.log.slice(0,Math.max(0,logN-tk.logN)).map(l=>l.text||'').join(' ');
+    const scored=(G.runLog||[]).slice(tk.runN).map(r=>r.name);
+    if(!/代走|代打|交代/.test(newTxt)){
+      const how=/盗塁|スチール/.test(newTxt)?'盗':/ワイルドピッチ|暴投/.test(newTxt)?'暴':/パスボール|捕逸/.test(newTxt)?'捕':/ボーク/.test(newTxt)?'ボ':/エラー|失策/.test(newTxt)?'失':/四球|死球|フォアボール|デッドボール/.test(newTxt)?'四':/安打|単打|二塁打|三塁打|ヒット|ホームラン/.test(newTxt)?'安':/ゴロ|犠|FC|フライ/.test(newTxt)?'打':'進';
+      const add=(name,from,to)=>G.moveLog.push({team:G.batting,inning:G.inning,half:G.half,name,from,to,how});
+      tk.bases.forEach((n,i)=>{
+        if(!n) return;
+        const j=cur.indexOf(n);
+        if(j>i) add(n,i+1,j+1);
+        else if(j<0){ const k=scored.indexOf(n); if(k>=0){add(n,i+1,4);scored.splice(k,1);} else add(n,i+1,0); }
+      });
+      cur.forEach((n,j)=>{ if(n&&!tk.bases.includes(n)) add(n,0,j+1); });
+      // 打者が走者を経由せず生還（本塁打等）
+      scored.forEach(n=>{ if(!tk.bases.includes(n)) add(n,0,4); });
+    }
+  }
+  G._tk={key,bases:cur,logN,runN};
+}
 function renderGameUI(){
+  try{_trackRunners();}catch(e){}
   renderSbMini();renderCount();renderBases();renderBatterBox();renderPitcherBox();renderActionBtns();
   renderInlineZone();renderInlinePlayBtns();renderGameNoteBar();
 }
@@ -2623,7 +2651,7 @@ function saveHistory(){
     pitchCount:G.pitchCount,gameOver:G.gameOver,
     lineup:{home:JSON.parse(JSON.stringify(G.lineup.home)),away:JSON.parse(JSON.stringify(G.lineup.away))},
     log:[...G.log],
-    atBatLog:[...G.atBatLog],runLog:[...G.runLog],
+    atBatLog:[...G.atBatLog],runLog:[...G.runLog],moveLog:[...(G.moveLog||[])],
     pitcherLog:[...G.pitcherLog],
     pitchLog:[...G.pitchLog]
   })));
@@ -2640,7 +2668,7 @@ function undoLast(){
   G.pitchCount=prev.pitchCount;G.gameOver=prev.gameOver;
   G.lineup.home=prev.lineup.home;G.lineup.away=prev.lineup.away;
   G.log=prev.log;
-  G.atBatLog=prev.atBatLog||[];G.runLog=prev.runLog||[];
+  G.atBatLog=prev.atBatLog||[];G.runLog=prev.runLog||[];G.moveLog=prev.moveLog||[];G._tk=null;
   G.pitcherLog=prev.pitcherLog||[];
   G.pitchLog=prev.pitchLog||[];
   _atBatPitches=[];
@@ -3462,7 +3490,7 @@ function finishGame(){
     scores:JSON.parse(JSON.stringify(G.scores)),
     lineup:JSON.parse(JSON.stringify(G.lineup)),
     log:[...G.log],pitchCount:{...G.pitchCount},winner,
-    atBatLog:[...G.atBatLog],runLog:[...G.runLog],batFirst:G.batFirst,
+    atBatLog:[...G.atBatLog],runLog:[...G.runLog],moveLog:[...(G.moveLog||[])],batFirst:G.batFirst,
     pitcherLog:[...G.pitcherLog],
     pitchLog:[...G.pitchLog],gameNote:G.gameNote||''};
   const games=loadGames();
@@ -3963,9 +3991,16 @@ function exportScorebook(gi){
   const OUTS=['K','ゴロ','フライ','犠','SF','FO','GO'];
   const PL=g.pitchLog||[];
   function marks(side,a){ const m=PL.filter(p=>p.batterTeam===side&&p.inning===a.inning&&p.half===a.half&&p.batter===a.name).map(p=>{const r=PITCH_RESULTS.find(x=>x.id===p.result);return r?r.mark:'';}).join(''); return m; }
+  const MV=g.moveLog||[];
   function cell(a,scored,side){
     const r=a.result;
-    const reach={H:1,'2B':2,'3B':3,HR:4,BB:1,HBP:1,CI:1,E:1,FC:1}[r]||0;
+    let reach={H:1,'2B':2,'3B':3,HR:4,BB:1,HBP:1,CI:1,E:1,FC:1}[r]||0;
+    const mv=(reach>0&&r!=='HR')?MV.filter(m=>m.team===side&&m.name===a.name&&m.inning===a.inning&&m.half===a.half):[];
+    let furthest=reach; let lbl='';
+    const LP=[[50,42],[50,16],[6,16],[6,42]];
+    mv.forEach(m=>{ if(m.to>furthest&&m.to<=4) furthest=m.to; if(m.from>0&&m.to>0&&['盗','暴','捕','ボ','失'].includes(m.how)){const q=LP[m.to-1]; lbl+=`<text x="${q[0]}" y="${q[1]}" font-size="9" fill="#06c" font-weight="700">${m.how}</text>`;} });
+    const runnerOut=mv.find(m=>m.to===0);
+    if(runnerOut) lbl+=`<text x="${LP[Math.min(runnerOut.from,3)][0]}" y="${LP[Math.min(runnerOut.from,3)][1]}" font-size="11" fill="#c00" font-weight="900">×</text>`;
     const isOut=OUTS.includes(r)||r==='DP'||r==='TP';
     const f=fd(a.fielder);
     let t={H:f+'安','2B':f+'2','3B':f+'3',HR:'本',BB:'四球',HBP:'死球',K:'K',ゴロ:f+'ゴ',フライ:f+'飛',E:f+'失',FC:f+'野選',DP:f+'併',TP:f+'三併','犠':f+'犠',SF:f+'犠飛',CI:'妨'}[r];
@@ -3975,11 +4010,11 @@ function exportScorebook(gi){
     // ダイヤモンド
     const P=[[30,48],[48,30],[30,12],[12,30]]; // home,1B,2B,3B
     let path='';
-    const n=reach>=4?4:reach;
+    const n=furthest>=4?4:furthest;
     for(let i=0;i<n;i++){const a1=P[i],b1=P[(i+1)%4];path+=`<line x1="${a1[0]}" y1="${a1[1]}" x2="${b1[0]}" y2="${b1[1]}" stroke="#111" stroke-width="2.2"/>`;}
-    const fill=(scored||r==='HR')?'<polygon points="30,48 48,30 30,12 12,30" fill="#ddd"/>':'';
+    const fill=(scored||r==='HR'||furthest>=4)?'<polygon points="30,48 48,30 30,12 12,30" fill="#ddd"/>':'';
     const outNo=isOut?(r==='DP'?(a.outs+1)+'-'+(a.outs+2):r==='TP'?'3':(a.outs+1)):'';
-    const svg=`<svg viewBox="0 0 60 60" width="46" height="46">${fill}<polygon points="30,48 48,30 30,12 12,30" fill="none" stroke="#999" stroke-width="1"/>${path}${outNo!==''?`<text x="30" y="35" text-anchor="middle" font-size="15" font-weight="700" fill="#c00">${outNo}</text>`:''}</svg>`;
+    const svg=`<svg viewBox="0 0 60 60" width="46" height="46">${fill}<polygon points="30,48 48,30 30,12 12,30" fill="none" stroke="#999" stroke-width="1"/>${path}${lbl}${outNo!==''?`<text x="30" y="35" text-anchor="middle" font-size="15" font-weight="700" fill="#c00">${outNo}</text>`:''}</svg>`;
     return `<div class="ab"><div class="pm">${esc(marks(side,a))}</div><div class="t">${esc(t)}</div>${svg}${a.rbi>0?`<div class="rb">打点${a.rbi}</div>`:''}</div>`;
   }
   function team(side){
@@ -5352,7 +5387,7 @@ function _autoSaveInProgress(){
       lineup: JSON.parse(JSON.stringify(G.lineup)),
       log: [...G.log], pitchCount: {...G.pitchCount},
       winner: null, _inProgress: true,
-      atBatLog: [...G.atBatLog], runLog: [...G.runLog], batFirst: G.batFirst,
+      atBatLog: [...G.atBatLog], runLog: [...G.runLog], moveLog: [...(G.moveLog||[])], batFirst: G.batFirst,
       pitcherLog: [...G.pitcherLog],
       pitchLog: [...G.pitchLog],
       gameNote: G.gameNote||'',
