@@ -2708,6 +2708,7 @@ function handleResult(type){
       batterBats: batter?.bats||'右',
       pitcherPitchCount: G.pitchCount[G.fielding],
       fielder: (_atBatPitches.length&&_atBatPitches[_atBatPitches.length-1].fielder)||'',
+      chain: (_atBatPitches.length&&_atBatPitches[_atBatPitches.length-1].chain)||'',
     });
   }
 
@@ -3006,6 +3007,7 @@ function _pushAtBatGlobal(result, rbi, snapBalls, snapStrikes, snapOuts, snapBas
     batterBats:batter?batter.bats||'右':'右',
     pitcherPitchCount:G.pitchCount[G.fielding],
     fielder: (_atBatPitches.length&&_atBatPitches[_atBatPitches.length-1].fielder)||'',
+    chain: (_atBatPitches.length&&_atBatPitches[_atBatPitches.length-1].chain)||'',
   });
 }
 
@@ -3968,6 +3970,7 @@ function exportScorebook(gi){
     const f=fd(a.fielder);
     let t={H:f+'安','2B':f+'2','3B':f+'3',HR:'本',BB:'四球',HBP:'死球',K:'K',ゴロ:f+'ゴ',フライ:f+'飛',E:f+'失',FC:f+'野選',DP:f+'併',TP:f+'三併','犠':f+'犠',SF:f+'犠飛',CI:'妨'}[r];
     if(t==null) t=r;
+    if(a.chain&&['ゴロ','DP','TP','FC','犠'].includes(r)&&a.chain.indexOf('-')>=0) t=a.chain+(r==='DP'?'併':r==='TP'?'三併':r==='FC'?'野選':r==='犠'?'犠':'');
     if(r==='H'&&!f) t='安'; if(r==='2B'&&!f) t='二'; if(r==='3B'&&!f) t='三';
     // ダイヤモンド
     const P=[[30,48],[48,30],[30,12],[12,30]]; // home,1B,2B,3B
@@ -5634,8 +5637,10 @@ function showGroundFlyPopup(zone){
   showPopup(`<h3>アウトの種類</h3>
     <div style="display:flex;gap:.35rem;flex-wrap:wrap;margin-bottom:.8rem">${types}</div>
     <div id="out-fielder-area" style="display:none">
-      <div style="font-size:.7rem;color:var(--muted);letter-spacing:1px;margin-bottom:.4rem">どこに飛んだか（守備番号）</div>
-      <div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.8rem">${_fielderBtns('confirmOutWithFielder')}</div>
+      <div id="out-fielder-lbl" style="font-size:.7rem;color:var(--muted);letter-spacing:1px;margin-bottom:.4rem">どこに飛んだか（守備番号）</div>
+      <div id="out-chain-disp" style="display:none;font-family:'Bebas Neue',sans-serif;font-size:1.6rem;color:var(--accent);text-align:center;margin-bottom:.4rem;min-height:1.8rem">―</div>
+      <div id="out-fielder-btns" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.8rem">${_fielderBtns('confirmOutWithFielder')}</div>
+      <div id="out-chain-ctl" style="display:none;gap:.3rem;margin-bottom:.3rem"><button class="btn btn-ghost btn-sm" style="flex:1" onclick="_chainBack()">↩ 1つ戻す</button><button class="btn btn-b btn-sm" style="flex:2" onclick="_chainDone()">✔ 確定</button></div>
       <button class="btn btn-ghost btn-sm" style="width:100%;margin-bottom:.3rem" onclick="confirmOutWithFielder(null)">記録しない</button>
     </div>
     <button class="btn btn-ghost" style="width:100%" onclick="closePopup()">キャンセル</button>`);
@@ -5651,17 +5656,41 @@ function selectOutType(type){
     b.style.borderColor = id===type ? 'var(--accent)' : 'var(--muted)';
   });
   document.getElementById('out-fielder-area').style.display = '';
+  _outChain=[];
+  const ch=_isChainType(type);
+  document.getElementById('out-chain-disp').style.display=ch?'':'none';
+  document.getElementById('out-chain-ctl').style.display=ch?'flex':'none';
+  document.getElementById('out-fielder-lbl').textContent=ch?'守備の流れを順にタップ（例：遊撃→二塁→一塁 = 6-4-3）':'どこに飛んだか（守備番号）';
+  if(ch) _chainRender();
+}
+let _outChain=[];
+function _isChainType(t){return ['go','fc','sac'].includes(t);}
+function _chainRender(){ const d=document.getElementById('out-chain-disp'); if(d) d.textContent=_outChain.length?_outChain.map(id=>FIELDER_POSITIONS.find(f=>f.id===id).num).join('-'):'―'; }
+function _chainBack(){ _outChain.pop(); _chainRender(); }
+function _chainDone(){
+  if(!_outChain.length){ confirmOutWithFielder(null); return; }
+  const first=FIELDER_POSITIONS.find(f=>f.id===_outChain[0]);
+  const chain=_outChain.map(id=>FIELDER_POSITIONS.find(f=>f.id===id).num).join('-');
+  _outChain=[];
+  _finishOut(first,chain);
 }
 
 function confirmOutWithFielder(fielderId){
   const type = _selectedOutType; if(!type) return;
+  if(fielderId && _isChainType(type)){ _outChain.push(fielderId); _chainRender(); return; }
   const fielder = fielderId ? FIELDER_POSITIONS.find(f=>f.id===fielderId) : null;
+  _finishOut(fielder,'');
+}
+function _finishOut(fielder,chain){
+  const type = _selectedOutType; if(!type) return;
   closePopup();
   if(fielder && G.pitchLog.length){
     G.pitchLog[G.pitchLog.length-1].fielder = fielder.num + fielder.label;
+    if(chain) G.pitchLog[G.pitchLog.length-1].chain = chain;
   }
   if(_atBatPitches.length && fielder){
     _atBatPitches[_atBatPitches.length-1].fielder = fielder.num + fielder.label;
+    if(chain) _atBatPitches[_atBatPitches.length-1].chain = chain;
   }
   handleResult(type);
   _atBatPitches = [];
