@@ -4054,7 +4054,7 @@ function exportScorebook(gi){
     const outSvg=outNo!==''?`<circle cx="30" cy="30" r="9" fill="#fff" stroke="#111" stroke-width="1.6"/><text x="30" y="35" text-anchor="middle" font-size="${String(outNo).length>1?9:13}" font-weight="700" fill="#111">${outNo}</text>`:'';
     let dots=''; for(let i=0;i<(a.rbi||0);i++) dots+=`<circle cx="${22+i*8}" cy="30" r="2.6" fill="#c00"/>`;
     let ie=''; if(lastOfHalf[a.team+'|'+a.inning+'|'+a.half]===idx) ie='<line x1="46" y1="58" x2="58" y2="46" stroke="#000" stroke-width="2"/><line x1="51" y1="58" x2="58" y2="51" stroke="#000" stroke-width="2"/>';
-    const svg=`<svg viewBox="-4 0 70 60" width="76" height="66" style="overflow:visible">${fill}<polygon points="30,48 48,30 30,12 12,30" fill="none" stroke="#888" stroke-width="1"/>${path}${lbl}${(outSvg||dots)}${ie}</svg>`;
+    const svg=`<svg viewBox="-16 0 92 60" style="overflow:visible">${fill}<polygon points="30,48 48,30 30,12 12,30" fill="none" stroke="#888" stroke-width="1"/>${path}${lbl}${(outSvg||dots)}${ie}</svg>`;
     const subTag=(starter&&a.name!==starter)?`<div class="sub">${esc(a.name)}</div>`:'';
     return `<div class="ab"><div class="pm">${pm.seq.map(x=>`<span>${x}</span>`).join("")}</div><div class="t">${tHtml}</div>${svg}${subTag}</div>`;
   }
@@ -4148,13 +4148,13 @@ body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;font-size:9px;c
 .num{color:#666;font-size:8px}.sb2{color:#06c;font-size:8px}
 .mvl{font-size:6.5px;line-height:7px;color:#06c;text-align:center;overflow:hidden;max-height:14px}.mvl .mo{color:#c00}
 .c{height:88px;position:relative;background-image:linear-gradient(#e3eadf 1px,transparent 1px);background-size:100% 11px}
-.c .ab{position:relative;display:block}.c:has(.ab+.ab) .ab{display:inline-block;width:49%}.c:has(.ab+.ab) svg{width:38px;height:34px}
+.c .ab{position:relative;display:block}.c:has(.ab+.ab) .ab{display:inline-block;width:49%}.c:has(.ab+.ab) svg{width:60px}
 .pm{position:absolute;left:1px;top:1px;display:flex;flex-direction:column;flex-wrap:wrap;max-height:84px;font-size:7px;line-height:7px;color:#222;z-index:2}.pm span{width:8px;text-align:center}
 .pbl{letter-spacing:-1px}.psr{letter-spacing:-1px}
 .t{font-size:12px;font-weight:700;line-height:1.1;height:13px}
 .cir{display:inline-block;border:1px solid #111;border-radius:50%;width:11px;height:11px;line-height:11px;font-size:9px}
 .rk{display:inline-block;transform:scaleX(-1)}
-.c svg{display:block;margin:0 auto}
+.c svg{display:block;margin:0 auto;width:100%;max-width:104px;height:auto}
 .sub{font-size:7px;color:#06c;position:absolute;left:1px;bottom:0}
 .tot{font-size:8px;background:#f3f6f1}
 .tr td{background:#f3f6f1;font-weight:700}
@@ -4162,7 +4162,7 @@ body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;font-size:9px;c
 .kiji{font-size:8.5px;border:1px solid #333;padding:2px 4px;margin-top:2px;line-height:1.5}
 .leg{font-size:8px;color:#555;margin-top:4px;line-height:1.5}
 .pb{page-break-before:always}
-@media print{.noprint{display:none}body{zoom:.78}.c{height:66px}.c svg{width:62px;height:54px}.t{font-size:11px}.pm{max-height:62px}}
+@media print{.noprint{display:none}body{zoom:.78}.c{height:66px}.c svg{width:76px}.t{font-size:11px}.pm{max-height:62px}}
 </style></head><body>
 <div class="noprint" style="margin-bottom:6px"><button onclick="window.print()">🖨 印刷 / PDF保存（A4横向き）</button></div>
 ${team(first)}
