@@ -4016,6 +4016,7 @@ function exportScorebook(gi){
     if(r==='H'&&!f) t='安'; if(r==='2B'&&!f) t='二'; if(r==='3B'&&!f) t='三';
     if(a.chain&&a.chain.indexOf('-')>=0&&['ゴロ','DP','TP','FC','犠'].includes(r)) t=a.chain+(r==='DP'?'併':r==='TP'?'三併':r==='FC'?'野選':r==='犠'?'犠':'');
     let tHtml=esc(t);
+    if(['H','2B','3B','HR','BB','HBP','CI'].includes(r)) tHtml=`<span style="color:#d00">${tHtml}</span>`;
     if(r==='K') tHtml = pm.last==='called' ? '<span class="rk">K</span>' : '<span class="cir">K</span>';
     const P=[[30,48],[48,30],[30,12],[12,30]];
     let path='';
@@ -4023,7 +4024,7 @@ function exportScorebook(gi){
     for(let i=0;i<n;i++){const a1=P[i],b1=P[(i+1)%4];path+=`<line x1="${a1[0]}" y1="${a1[1]}" x2="${b1[0]}" y2="${b1[1]}" stroke="#111" stroke-width="2.4"/>`;}
     const fill=(scored||r==='HR'||furthest>=4)?'<polygon points="30,48 48,30 30,12 12,30" fill="#9a9a9a"/>':'';
     const outNo=isOut?(r==='DP'?(a.outs+1)+'・'+(a.outs+2):r==='TP'?'3':(a.outs+1)):'';
-    const outSvg=outNo!==''?`<circle cx="30" cy="30" r="9" fill="#fff" stroke="#c00" stroke-width="1.6"/><text x="30" y="35" text-anchor="middle" font-size="${String(outNo).length>1?9:13}" font-weight="700" fill="#c00">${outNo}</text>`:'';
+    const outSvg=outNo!==''?`<circle cx="30" cy="30" r="9" fill="#fff" stroke="#111" stroke-width="1.6"/><text x="30" y="35" text-anchor="middle" font-size="${String(outNo).length>1?9:13}" font-weight="700" fill="#111">${outNo}</text>`:'';
     let dots=''; for(let i=0;i<(a.rbi||0);i++) dots+=`<circle cx="${22+i*8}" cy="30" r="2.6" fill="#c00"/>`;
     let ie=''; if(lastOfHalf[a.team+'|'+a.inning+'|'+a.half]===idx) ie='<line x1="46" y1="58" x2="58" y2="46" stroke="#000" stroke-width="2"/><line x1="51" y1="58" x2="58" y2="51" stroke="#000" stroke-width="2"/>';
     const svg=`<svg viewBox="0 0 60 60" width="50" height="50">${fill}<polygon points="30,48 48,30 30,12 12,30" fill="none" stroke="#888" stroke-width="1"/>${path}${lbl}${(outSvg||dots)}${ie}</svg>`;
@@ -4137,7 +4138,7 @@ body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;font-size:9px;c
 </style></head><body>
 <div class="noprint" style="margin-bottom:6px"><button onclick="window.print()">🖨 印刷 / PDF保存（A4横向き）</button></div>
 ${team(first)}
-<div class="leg">【読み方】菱形：太線＝到達した塁、灰色塗り＝生還、青文字＝盗(盗塁)・暴(暴投)・捕(捕逸)・ボ(ボーク)・失(失策)、赤×＝走塁死。赤丸の数字＝アウトカウント（併殺は「1・2」）、赤い点＝打点。菱形上部の左：ボール(○)、右：ストライク(●見逃し ×空振り ◆ファウル)。「6-4-3」＝守備の流れ、「遊ゴ」「中飛」＝処理した野手、丸K＝空振り三振、裏返しのK＝見逃し三振。右下の二重線＝その回の最後の打者（攻撃終了）。青い小さな名前＝代打・代走等で入った選手。</div>
+<div class="leg">【読み方】赤字＝安打・四死球。菱形：太線＝到達した塁、灰色塗り＝生還、青文字＝盗(盗塁)・暴(暴投)・捕(捕逸)・ボ(ボーク)・失(失策)、赤×＝走塁死。丸の数字（黒）＝アウトカウント（併殺は「1・2」）、赤い点＝打点。菱形上部の左：ボール(○)、右：ストライク(●見逃し ×空振り ◆ファウル)。「6-4-3」＝守備の流れ、「遊ゴ」「中飛」＝処理した野手、丸K＝空振り三振、裏返しのK＝見逃し三振。右下の二重線＝その回の最後の打者（攻撃終了）。青い小さな名前＝代打・代走等で入った選手。</div>
 <div class="pb"></div>
 ${team(second)}
 </body></html>`;
