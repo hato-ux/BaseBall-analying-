@@ -3996,10 +3996,9 @@ function exportScorebook(gi){
   log.forEach((a,i)=>{ lastOfHalf[a.team+'|'+a.inning+'|'+a.half]=i; });
   function pitchMarks(side,a){
     const ps=PL.filter(p=>p.batterTeam===side&&p.inning===a.inning&&p.half===a.half&&p.batter===a.name);
-    const balls=ps.filter(p=>p.result==='ball').length;
-    const st=ps.filter(p=>['called','swing','foul'].includes(p.result)).map(p=>({called:'●',swing:'×',foul:'◆'}[p.result])).join('');
+    const seq=ps.filter(p=>['called','swing','foul','ball'].includes(p.result)).map(p=>({called:'◯',ball:'●',swing:'×',foul:'◆'}[p.result]));
     const last=ps.length?ps[ps.length-1].result:'';
-    return {b:'○'.repeat(balls), s:st, last, n:ps.length};
+    return {seq, last, n:ps.length};
   }
   function cell(a,scored,side,idx,starter){
     const r=a.result, pm=pitchMarks(side,a);
@@ -4018,10 +4017,11 @@ function exportScorebook(gi){
     let tHtml=esc(t);
     if(['H','2B','3B','HR','BB','HBP','CI'].includes(r)) tHtml=`<span style="color:#d00">${tHtml}</span>`;
     if(r==='K') tHtml = pm.last==='called' ? '<span class="rk">K</span>' : '<span class="cir">K</span>';
+    const lineCol=['H','2B','3B','HR','BB','HBP','CI'].includes(r)?'#d00':'#111';
     const P=[[30,48],[48,30],[30,12],[12,30]];
     let path='';
     const n=furthest>=4?4:furthest;
-    for(let i=0;i<n;i++){const a1=P[i],b1=P[(i+1)%4];path+=`<line x1="${a1[0]}" y1="${a1[1]}" x2="${b1[0]}" y2="${b1[1]}" stroke="#111" stroke-width="2.4"/>`;}
+    for(let i=0;i<n;i++){const a1=P[i],b1=P[(i+1)%4];path+=`<line x1="${a1[0]}" y1="${a1[1]}" x2="${b1[0]}" y2="${b1[1]}" stroke="${lineCol}" stroke-width="2.4"/>`;}
     const fill=(scored||r==='HR'||furthest>=4)?'<polygon points="30,48 48,30 30,12 12,30" fill="#9a9a9a"/>':'';
     const outNo=isOut?(r==='DP'?(a.outs+1)+'・'+(a.outs+2):r==='TP'?'3':(a.outs+1)):'';
     const outSvg=outNo!==''?`<circle cx="30" cy="30" r="9" fill="#fff" stroke="#111" stroke-width="1.6"/><text x="30" y="35" text-anchor="middle" font-size="${String(outNo).length>1?9:13}" font-weight="700" fill="#111">${outNo}</text>`:'';
@@ -4029,7 +4029,7 @@ function exportScorebook(gi){
     let ie=''; if(lastOfHalf[a.team+'|'+a.inning+'|'+a.half]===idx) ie='<line x1="46" y1="58" x2="58" y2="46" stroke="#000" stroke-width="2"/><line x1="51" y1="58" x2="58" y2="51" stroke="#000" stroke-width="2"/>';
     const svg=`<svg viewBox="0 0 60 60" width="50" height="50">${fill}<polygon points="30,48 48,30 30,12 12,30" fill="none" stroke="#888" stroke-width="1"/>${path}${lbl}${(outSvg||dots)}${ie}</svg>`;
     const subTag=(starter&&a.name!==starter)?`<div class="sub">${esc(a.name)}</div>`:'';
-    return `<div class="ab"><div class="pm"><span class="pbl">${pm.b}</span><span class="psr">${pm.s}</span></div><div class="t">${tHtml}</div>${svg}${subTag}</div>`;
+    return `<div class="ab"><div class="pm">${pm.seq.map(x=>`<span>${x}</span>`).join("")}</div><div class="t">${tHtml}</div>${svg}${subTag}</div>`;
   }
   const sumT=(side,key)=>{ const L=log.filter(a=>a.team===side); return key==='H'?L.filter(a=>HITS.includes(a.result)).length:key==='E'?log.filter(a=>a.team!==side&&a.result==='E').length:0; };
   function scoreHeader(){
@@ -4121,7 +4121,7 @@ body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;font-size:9px;c
 .num{color:#666;font-size:8px}.sb2{color:#06c;font-size:8px}
 .c{height:66px;position:relative;background-image:linear-gradient(#e3eadf 1px,transparent 1px);background-size:100% 11px}
 .c .ab{position:relative;display:block}.c:has(.ab+.ab) .ab{display:inline-block;width:49%}.c:has(.ab+.ab) svg{width:28px;height:28px}
-.pm{display:flex;justify-content:space-between;font-size:7px;line-height:1;height:8px;color:#444;padding:0 2px}
+.pm{position:absolute;left:1px;top:1px;display:flex;flex-direction:column;flex-wrap:wrap;max-height:62px;font-size:6px;line-height:6px;color:#222;z-index:2}.pm span{width:7px;text-align:center}
 .pbl{letter-spacing:-1px}.psr{letter-spacing:-1px}
 .t{font-size:10px;font-weight:700;line-height:1.1;height:11px}
 .cir{display:inline-block;border:1px solid #111;border-radius:50%;width:11px;height:11px;line-height:11px;font-size:9px}
@@ -4138,7 +4138,7 @@ body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;font-size:9px;c
 </style></head><body>
 <div class="noprint" style="margin-bottom:6px"><button onclick="window.print()">🖨 印刷 / PDF保存（A4横向き）</button></div>
 ${team(first)}
-<div class="leg">【読み方】赤字＝安打・四死球。菱形：太線＝到達した塁、灰色塗り＝生還、青文字＝盗(盗塁)・暴(暴投)・捕(捕逸)・ボ(ボーク)・失(失策)、赤×＝走塁死。丸の数字（黒）＝アウトカウント（併殺は「1・2」）、赤い点＝打点。菱形上部の左：ボール(○)、右：ストライク(●見逃し ×空振り ◆ファウル)。「6-4-3」＝守備の流れ、「遊ゴ」「中飛」＝処理した野手、丸K＝空振り三振、裏返しのK＝見逃し三振。右下の二重線＝その回の最後の打者（攻撃終了）。青い小さな名前＝代打・代走等で入った選手。</div>
+<div class="leg">【読み方】赤字・赤線＝安打・四死球。菱形：太線＝到達した塁、灰色塗り＝生還、青文字＝盗(盗塁)・暴(暴投)・捕(捕逸)・ボ(ボーク)・失(失策)、赤×＝走塁死。丸の数字（黒）＝アウトカウント（併殺は「1・2」）、赤い点＝打点。菱形の左側：投球を1球目から上→下の順に（◯見逃しストライク、●ボール、×空振り、◆ファウル）。「6-4-3」＝守備の流れ、「遊ゴ」「中飛」＝処理した野手、丸K＝空振り三振、裏返しのK＝見逃し三振。右下の二重線＝その回の最後の打者（攻撃終了）。青い小さな名前＝代打・代走等で入った選手。</div>
 <div class="pb"></div>
 ${team(second)}
 </body></html>`;
