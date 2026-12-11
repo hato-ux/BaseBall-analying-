@@ -4133,12 +4133,12 @@ function exportScorebook(gi){
     return `<div class="top"><div><b class="tt">${esc(g.teams[side])}</b>（${half==='top'?'先攻':'後攻'}）　${esc(g.date||'')}　${esc(g.stadium||'')}　${esc(g.gameType||'')}</div></div>${scoreHeader()}<table class="sb main"><thead><tr>${head}</tr></thead><tbody>${rows}<tr class="tr">${sr}</tr><tr class="tr">${pr}</tr></tbody></table>${pit}${note}`;
   }
   const first=g.batFirst==='home'?'home':'away', second=first==='home'?'away':'home';
-  const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>スコアブック ${esc(g.teams.home)} vs ${esc(g.teams.away)} ${esc(g.date||'')}</title>
+  const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=1200"><title>スコアブック ${esc(g.teams.home)} vs ${esc(g.teams.away)} ${esc(g.date||'')}</title>
 <style>
 @page{size:A4 landscape;margin:6mm}
 body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;font-size:9px;color:#111;margin:0;padding:6px;background:#fff}
 .top{margin-bottom:3px;font-size:11px}.tt{font-size:14px}
-.sb{border-collapse:collapse;width:100%;table-layout:fixed;margin-bottom:3px}
+.sb{border-collapse:collapse;width:100%;min-width:1100px;table-layout:fixed;margin-bottom:3px}body{min-width:1100px}
 .sb th,.sb td{border:1px solid #333;text-align:center;padding:1px;vertical-align:middle;overflow:hidden}
 .sb th{background:#e8efe4;font-size:8px}
 .sb .nm{text-align:left;padding:1px 3px;font-size:9px}
