@@ -4022,7 +4022,14 @@ function exportScorebook(gi){
     let reach={H:1,'2B':2,'3B':3,HR:4,BB:1,HBP:1,CI:1,E:1,FC:1}[r]||0;
     const mv=(reach>0&&r!=='HR')?MV.filter(m=>m.team===side&&m.name===a.name&&m.inning===a.inning&&m.half===a.half):[];
     let furthest=reach, lbl='';
-    mv.forEach(m=>{ if(m.to>furthest&&m.to<=4) furthest=m.to; if(m.from>0&&m.to>0&&['盗','暴','捕','ボ','失'].includes(m.how)){const q=LP[m.to-1]; lbl+=`<text x="${q[0]}" y="${q[1]}" font-size="9" fill="#06c" font-weight="700">${m.how}</text>`;} });
+    const ordOf=nm=>{const x=log.find(q=>q.team===side&&q.name===nm); return x?x.lineupIdx+1:'';};
+    const own=ordOf(a.name);
+    const EP=[[42,47,'start'],[52,22,'start'],[18,16,'end'],[18,47,'end']];
+    const lab=m=>{ const o=ordOf(m.by); const ob=o?`(${o})`:''; return {盗:'S',捕:'PB',暴:'WP',ボ:'BK',失:'E'+ob}[m.how]||ob; };
+    const eLab=[null,null,null,null];
+    if(reach>0) for(let e=0;e<Math.min(reach,4);e++) eLab[e]=own?`(${own})`:'';
+    mv.forEach(m=>{ if(m.to>furthest&&m.to<=4) furthest=m.to; if(m.to>0&&m.to<=4){ const t0=lab(m); for(let e=m.from;e<m.to;e++) if(t0) eLab[e]=t0; } });
+    eLab.forEach((t0,e)=>{ if(!t0) return; const q=EP[e]; const special=/^(S|PB|WP|BK|E)/.test(t0); lbl+=`<text x="${q[0]}" y="${q[1]}" text-anchor="${q[2]}" font-size="10" font-weight="800" fill="${special?'#06c':'#111'}">${t0}</text>`; });
     const rOut=mv.find(m=>m.to===0);
     if(rOut){const q=LP[Math.min(rOut.from,3)]; lbl+=`<text x="${q[0]}" y="${q[1]}" font-size="11" fill="#c00" font-weight="900">×</text>`;}
     const HW={盗:'盗塁',暴:'暴投',捕:'捕逸',ボ:'ボーク',失:'失策',四:'四球',安:'安打',打:'打',進:'進塁'};
@@ -4047,9 +4054,9 @@ function exportScorebook(gi){
     const outSvg=outNo!==''?`<circle cx="30" cy="30" r="9" fill="#fff" stroke="#111" stroke-width="1.6"/><text x="30" y="35" text-anchor="middle" font-size="${String(outNo).length>1?9:13}" font-weight="700" fill="#111">${outNo}</text>`:'';
     let dots=''; for(let i=0;i<(a.rbi||0);i++) dots+=`<circle cx="${22+i*8}" cy="30" r="2.6" fill="#c00"/>`;
     let ie=''; if(lastOfHalf[a.team+'|'+a.inning+'|'+a.half]===idx) ie='<line x1="46" y1="58" x2="58" y2="46" stroke="#000" stroke-width="2"/><line x1="51" y1="58" x2="58" y2="51" stroke="#000" stroke-width="2"/>';
-    const svg=`<svg viewBox="0 0 60 60" width="50" height="50">${fill}<polygon points="30,48 48,30 30,12 12,30" fill="none" stroke="#888" stroke-width="1"/>${path}${lbl}${(outSvg||dots)}${ie}</svg>`;
+    const svg=`<svg viewBox="-4 0 70 60" width="58" height="50" style="overflow:visible">${fill}<polygon points="30,48 48,30 30,12 12,30" fill="none" stroke="#888" stroke-width="1"/>${path}${lbl}${(outSvg||dots)}${ie}</svg>`;
     const subTag=(starter&&a.name!==starter)?`<div class="sub">${esc(a.name)}</div>`:'';
-    return `<div class="ab"><div class="pm">${pm.seq.map(x=>`<span>${x}</span>`).join("")}</div><div class="t">${tHtml}</div>${svg}${mvl?`<div class="mvl">${mvl}</div>`:''}${subTag}</div>`;
+    return `<div class="ab"><div class="pm">${pm.seq.map(x=>`<span>${x}</span>`).join("")}</div><div class="t">${tHtml}</div>${svg}${subTag}</div>`;
   }
   const sumT=(side,key)=>{ const L=log.filter(a=>a.team===side); return key==='H'?L.filter(a=>HITS.includes(a.result)).length:key==='E'?log.filter(a=>a.team!==side&&a.result==='E').length:0; };
   function scoreHeader(){
@@ -4140,7 +4147,7 @@ body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;font-size:9px;c
 .main td:not(.c):not(.nm):not(.no):not(.tot){width:21px;font-size:9px}
 .num{color:#666;font-size:8px}.sb2{color:#06c;font-size:8px}
 .mvl{font-size:6.5px;line-height:7px;color:#06c;text-align:center;overflow:hidden;max-height:14px}.mvl .mo{color:#c00}
-.c{height:78px;position:relative;background-image:linear-gradient(#e3eadf 1px,transparent 1px);background-size:100% 11px}
+.c{height:70px;position:relative;background-image:linear-gradient(#e3eadf 1px,transparent 1px);background-size:100% 11px}
 .c .ab{position:relative;display:block}.c:has(.ab+.ab) .ab{display:inline-block;width:49%}.c:has(.ab+.ab) svg{width:28px;height:28px}
 .pm{position:absolute;left:1px;top:1px;display:flex;flex-direction:column;flex-wrap:wrap;max-height:62px;font-size:6px;line-height:6px;color:#222;z-index:2}.pm span{width:7px;text-align:center}
 .pbl{letter-spacing:-1px}.psr{letter-spacing:-1px}
@@ -4159,7 +4166,7 @@ body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;font-size:9px;c
 </style></head><body>
 <div class="noprint" style="margin-bottom:6px"><button onclick="window.print()">🖨 印刷 / PDF保存（A4横向き）</button></div>
 ${team(first)}
-<div class="leg">【読み方】赤字・赤線＝安打・四死球。菱形：太線＝到達した塁、灰色塗り＝生還、下の青い小文字＝「どの塁へ・何で・誰の打撃で」進んだか（例：②安打(田中)＝田中の安打で2塁へ、③暴投）。菱形内の青文字＝盗(盗塁)・暴(暴投)・捕(捕逸)・ボ(ボーク)・失(失策)、赤×＝走塁死。丸の数字（黒）＝アウトカウント（併殺は「1・2」）、赤い点＝打点。菱形の左側：投球を1球目から上→下の順に（◯見逃しストライク、●ボール、×空振り、◆ファウル）。「6-4-3」＝守備の流れ、「遊ゴ」「中飛」＝処理した野手、丸K＝空振り三振、裏返しのK＝見逃し三振。右下の二重線＝その回の最後の打者（攻撃終了）。青い小さな名前＝代打・代走等で入った選手。</div>
+<div class="leg">【読み方】赤字・赤線＝安打・四死球。菱形：太線＝到達した塁、灰色塗り＝生還、進塁した辺の数字(n)＝その進塁のきっかけになった打者の打順（自分の安打・四球なら自分の打順）。青字：S＝盗塁、PB＝パスボール、WP＝ワイルドピッチ、BK＝ボーク、E(n)＝失策、赤×＝走塁死。丸の数字（黒）＝アウトカウント（併殺は「1・2」）、赤い点＝打点。菱形の左側：投球を1球目から上→下の順に（◯見逃しストライク、●ボール、×空振り、◆ファウル）。「6-4-3」＝守備の流れ、「遊ゴ」「中飛」＝処理した野手、丸K＝空振り三振、裏返しのK＝見逃し三振。右下の二重線＝その回の最後の打者（攻撃終了）。青い小さな名前＝代打・代走等で入った選手。</div>
 <div class="pb"></div>
 ${team(second)}
 </body></html>`;
