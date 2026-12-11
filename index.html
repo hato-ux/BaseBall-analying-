@@ -4073,6 +4073,9 @@ function exportScorebook(gi){
     const L2=log.filter(a=>a.team===side);
     let sr='<td class="nm" colspan="2"><b>合計</b></td>';
     for(let i=1;i<=innings;i++){ const h=L2.filter(a=>a.inning===i&&a.half===half&&HITS.includes(a.result)).length; sr+=`<td class="tot">安${h}　点<b>${sc[i-1]!=null?sc[i-1]:''}</b></td>`; }
+    let pr='<td class="nm" colspan="2"><b>投球数（相手投手）</b></td>', cum=0;
+    for(let i=1;i<=innings;i++){ const n=PL.filter(x=>x.batterTeam===side&&x.inning===i&&x.half===half).length; cum+=n; pr+=`<td class="tot">${n?n+'<br><span class="num">累計'+cum+'</span>':''}</td>`; }
+    pr+=`<td colspan="11" style="text-align:left;padding-left:6px">計 <b>${cum}</b> 球</td>`;
     sr+=`<td>${T.pa}</td><td>${T.ab}</td><td>${T.h}</td><td>${T.rbi}</td><td>${runs.length?T.r:'―'}</td><td>${T.bb}</td><td>${T.hb}</td><td>${T.k}</td><td>${T.sh}</td><td>${T.sf}</td><td>${MV.length?T.sb:'―'}</td>`;
     // 投手成績（相手チームの投手）
     const opp=side==='home'?'away':'home';
@@ -4099,7 +4102,7 @@ function exportScorebook(gi){
     const dp=L2.filter(a=>a.result==='DP').map(a=>`${a.name}(${inn(a)})`);
     const pbs=myMv.filter(m=>m.how==='捕').length;
     const note=`<div class="kiji"><b>記事</b>　本塁打：${jn(hr)}　三塁打：${jn(b3)}　二塁打：${jn(b2)}　盗塁：${jn(sbs)}　盗塁死：${jn(cs)}　併殺打：${jn(dp)}　捕逸：${pbs||'―'}</div>`;
-    return `<div class="top"><div><b class="tt">${esc(g.teams[side])}</b>（${half==='top'?'先攻':'後攻'}）　${esc(g.date||'')}　${esc(g.stadium||'')}　${esc(g.gameType||'')}</div></div>${scoreHeader()}<table class="sb main"><thead><tr>${head}</tr></thead><tbody>${rows}<tr class="tr">${sr}</tr></tbody></table>${pit}${note}`;
+    return `<div class="top"><div><b class="tt">${esc(g.teams[side])}</b>（${half==='top'?'先攻':'後攻'}）　${esc(g.date||'')}　${esc(g.stadium||'')}　${esc(g.gameType||'')}</div></div>${scoreHeader()}<table class="sb main"><thead><tr>${head}</tr></thead><tbody>${rows}<tr class="tr">${sr}</tr><tr class="tr">${pr}</tr></tbody></table>${pit}${note}`;
   }
   const first=g.batFirst==='home'?'home':'away', second=first==='home'?'away':'home';
   const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>スコアブック ${esc(g.teams.home)} vs ${esc(g.teams.away)} ${esc(g.date||'')}</title>
