@@ -944,7 +944,7 @@ const G = {
   atBatOrder:{home:0,away:0},
   log:[],pitchCount:{home:0,away:0},
   history:[],gameId:null,
-  atBatLog:[],
+  atBatLog:[],runLog:[],
   pitcherLog:[],
   pitchLog:[],  // 配球記録 [{inning,half,pitcher,pitcherTeam,batter,batterTeam,zone,type,result,seq}]
 };
@@ -1625,7 +1625,7 @@ function startGame(){
   G.balls=0;G.strikes=0;G.outs=0;G.bases=[null,null,null];
   G.scores={home:Array(9).fill(0),away:Array(9).fill(0)};
   G.log=[];G.history=[];G.pitchCount={home:0,away:0};
-  G.atBatOrder={home:0,away:0};G.atBatLog=[];G.pitcherLog=[];G.pitchLog=[];
+  G.atBatOrder={home:0,away:0};G.atBatLog=[];G.runLog=[];G.pitcherLog=[];G.pitchLog=[];
   _atBatPitches=[];
   // nullスロットを除去して試合用配列に変換
   G.lineup.home = G.lineup.home.filter(p=>p!==null);
@@ -1714,6 +1714,7 @@ function resumeGame(gameId){
   G.log       = [...(record.log||[])];
   G.pitchCount= {...(record.pitchCount||{home:0,away:0})};
   G.atBatLog  = [...(record.atBatLog||[])];
+  G.runLog    = [...(record.runLog||[])];
   G.batFirst  = record.batFirst||'away';
   G.pitcherLog= [...(record.pitcherLog||[])];
   G.pitchLog  = [...(record.pitchLog||[])];
@@ -2622,7 +2623,7 @@ function saveHistory(){
     pitchCount:G.pitchCount,gameOver:G.gameOver,
     lineup:{home:JSON.parse(JSON.stringify(G.lineup.home)),away:JSON.parse(JSON.stringify(G.lineup.away))},
     log:[...G.log],
-    atBatLog:[...G.atBatLog],
+    atBatLog:[...G.atBatLog],runLog:[...G.runLog],
     pitcherLog:[...G.pitcherLog],
     pitchLog:[...G.pitchLog]
   })));
@@ -2639,7 +2640,7 @@ function undoLast(){
   G.pitchCount=prev.pitchCount;G.gameOver=prev.gameOver;
   G.lineup.home=prev.lineup.home;G.lineup.away=prev.lineup.away;
   G.log=prev.log;
-  G.atBatLog=prev.atBatLog||[];
+  G.atBatLog=prev.atBatLog||[];G.runLog=prev.runLog||[];
   G.pitcherLog=prev.pitcherLog||[];
   G.pitchLog=prev.pitchLog||[];
   _atBatPitches=[];
@@ -2706,6 +2707,7 @@ function handleResult(type){
       batterThrows: batter?.throws||'右',
       batterBats: batter?.bats||'右',
       pitcherPitchCount: G.pitchCount[G.fielding],
+      fielder: (_atBatPitches.length&&_atBatPitches[_atBatPitches.length-1].fielder)||'',
     });
   }
 
@@ -2833,6 +2835,7 @@ function addRun(team,runner,earned=true){
   // 延長対応：配列が足りなければ拡張
   while(G.scores[team].length<=i) G.scores[team].push(0);
   G.scores[team][i]++;
+  (G.runLog=G.runLog||[]).push({team,inning:G.inning,half:G.half,name:runner||''});
   // 失点した投手（守備側チーム）に自責点を加算
   if(earned){
     const pit=G.lineup[G.fielding].find(p=>p.isPitcher&&!p.retired);
@@ -3002,6 +3005,7 @@ function _pushAtBatGlobal(result, rbi, snapBalls, snapStrikes, snapOuts, snapBas
     batterThrows:batter?batter.throws||'右':'右',
     batterBats:batter?batter.bats||'右':'右',
     pitcherPitchCount:G.pitchCount[G.fielding],
+    fielder: (_atBatPitches.length&&_atBatPitches[_atBatPitches.length-1].fielder)||'',
   });
 }
 
@@ -3456,7 +3460,7 @@ function finishGame(){
     scores:JSON.parse(JSON.stringify(G.scores)),
     lineup:JSON.parse(JSON.stringify(G.lineup)),
     log:[...G.log],pitchCount:{...G.pitchCount},winner,
-    atBatLog:[...G.atBatLog],batFirst:G.batFirst,
+    atBatLog:[...G.atBatLog],runLog:[...G.runLog],batFirst:G.batFirst,
     pitcherLog:[...G.pitcherLog],
     pitchLog:[...G.pitchLog],gameNote:G.gameNote||''};
   const games=loadGames();
@@ -3765,6 +3769,7 @@ function _buildGameDetailHTML(g, gi, hs, as){
       </div>
       <div style="margin-left:auto;display:flex;gap:.4rem;align-items:center">
         <button class="btn btn-b btn-sm" onclick="exportGamePDF(${gi})" title="PDF書き出し">📄 PDF</button>
+        <button class="btn btn-b btn-sm" onclick="exportScorebook(${gi})" title="スコアブック形式で印刷">📓 スコアブック</button>
         <button class="btn btn-r btn-sm" onclick="closePopup();deleteGame(${gi})">🗑</button>
       </div>
     </div>
@@ -3944,6 +3949,89 @@ function addSampleGameUI(){
 }
 
 // ═══════════════════ PDF EXPORT ═══════════════════
+// ── 公式スコアブック風の印刷ビュー ──
+function exportScorebook(gi){
+  const g=loadGames()[gi];
+  if(!g){toast('試合データが見つかりません');return;}
+  const log=g.atBatLog||[], runs=g.runLog||[];
+  const innings=Math.max(9,(g.scores.home||[]).length,(g.scores.away||[]).length);
+  const esc=t=>String(t==null?'':t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const POS={'投手':'投','捕手':'捕','一塁':'一','二塁':'二','三塁':'三','遊撃':'遊','左翼':'左','中堅':'中','右翼':'右'};
+  const fd=f=>{ if(!f) return ''; const m=String(f).match(/^(\d)(.*)$/); return m?(POS[m[2]]||m[2]):f; };
+  const OUTS=['K','ゴロ','フライ','犠','SF','FO','GO'];
+  function cell(a,scored){
+    const r=a.result;
+    const reach={H:1,'2B':2,'3B':3,HR:4,BB:1,HBP:1,CI:1,E:1,FC:1}[r]||0;
+    const isOut=OUTS.includes(r)||r==='DP'||r==='TP';
+    const f=fd(a.fielder);
+    let t={H:f+'安','2B':f+'2','3B':f+'3',HR:'本',BB:'四球',HBP:'死球',K:'K',ゴロ:f+'ゴ',フライ:f+'飛',E:f+'失',FC:f+'野選',DP:f+'併',TP:f+'三併','犠':f+'犠',SF:f+'犠飛',CI:'妨'}[r];
+    if(t==null) t=r;
+    if(r==='H'&&!f) t='安'; if(r==='2B'&&!f) t='二'; if(r==='3B'&&!f) t='三';
+    // ダイヤモンド
+    const P=[[30,48],[48,30],[30,12],[12,30]]; // home,1B,2B,3B
+    let path='';
+    const n=reach>=4?4:reach;
+    for(let i=0;i<n;i++){const a1=P[i],b1=P[(i+1)%4];path+=`<line x1="${a1[0]}" y1="${a1[1]}" x2="${b1[0]}" y2="${b1[1]}" stroke="#111" stroke-width="2.2"/>`;}
+    const fill=(scored||r==='HR')?'<polygon points="30,48 48,30 30,12 12,30" fill="#ddd"/>':'';
+    const outNo=isOut?(r==='DP'?(a.outs+1)+'-'+(a.outs+2):r==='TP'?'3':(a.outs+1)):'';
+    const svg=`<svg viewBox="0 0 60 60" width="46" height="46">${fill}<polygon points="30,48 48,30 30,12 12,30" fill="none" stroke="#999" stroke-width="1"/>${path}${outNo!==''?`<text x="30" y="35" text-anchor="middle" font-size="15" font-weight="700" fill="#c00">${outNo}</text>`:''}</svg>`;
+    return `<div class="ab"><div class="t">${esc(t)}</div>${svg}${a.rbi>0?`<div class="rb">打点${a.rbi}</div>`:''}</div>`;
+  }
+  function team(side){
+    const lineup=(g.lineup||{})[side]||[];
+    const half=(g.batFirst===side)?'top':'bot';
+    const myRuns=runs.filter(x=>x.team===side);
+    let head='<th class="nm">打順 / 選手</th>'; for(let i=1;i<=innings;i++) head+=`<th>${i}</th>`; head+='<th>打</th><th>安</th><th>点</th>';
+    let rows='';
+    lineup.forEach((p,oi)=>{
+      if(!p||!p.name) return;
+      const mine=log.filter(a=>a.team===side&&a.lineupIdx===oi);
+      const names=[...new Set([p.name,...mine.map(a=>a.name)].filter(Boolean))];
+      let cells='';
+      for(let i=1;i<=innings;i++){
+        const abs=mine.filter(a=>a.inning===i&&a.half===half);
+        if(!abs.length){cells+='<td class="c"></td>';continue;}
+        cells+='<td class="c">'+abs.map(a=>cell(a,myRuns.some(x=>x.inning===i&&x.name===a.name))).join('')+'</td>';
+      }
+      const ab=mine.filter(a=>!['BB','HBP','CI','犠','SF'].includes(a.result)).length;
+      const h=mine.filter(a=>['H','2B','3B','HR'].includes(a.result)).length;
+      const rbi=mine.reduce((x,a)=>x+(a.rbi||0),0);
+      rows+=`<tr><td class="nm"><b>${oi+1}</b> ${esc(p.pos||'')}<br>${names.map(n=>esc(n)).join('<br>↳')}</td>${cells}<td>${ab}</td><td>${h}</td><td>${rbi}</td></tr>`;
+    });
+    const sc=(g.scores||{})[side]||[];
+    let sr='<td class="nm"><b>得点</b></td>'; for(let i=0;i<innings;i++) sr+=`<td class="sc">${sc[i]!=null?sc[i]:''}</td>`;
+    sr+=`<td colspan="3" class="sc">${sc.reduce((a,b)=>a+(b||0),0)}</td>`;
+    const pit=lineup.filter(p=>p&&p.isPitcher&&p.name).map(p=>`${esc(p.name)} ${p.ip||0}回 自責${p.er||0}`).join('　／　');
+    return `<h2>${esc(g.teams[side])}（${half==='top'?'先攻':'後攻'}）</h2><table class="sb"><thead><tr>${head}</tr></thead><tbody>${rows}<tr>${sr}</tr></tbody></table><div class="pit">投手：${pit||'―'}</div>`;
+  }
+  const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>スコアブック ${esc(g.teams.home)} vs ${esc(g.teams.away)} ${esc(g.date||'')}</title>
+<style>
+@page{size:A4 landscape;margin:8mm}
+body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;font-size:10px;color:#111;margin:0;padding:8px}
+h1{font-size:15px;margin:0 0 2px}.meta{color:#555;margin-bottom:6px}
+h2{font-size:12px;margin:10px 0 3px;background:#222;color:#fff;padding:2px 6px;display:inline-block}
+.sb{border-collapse:collapse;width:100%;table-layout:fixed}
+.sb th,.sb td{border:1px solid #444;text-align:center;padding:1px;vertical-align:middle}
+.sb th{background:#eee;font-size:9px}.sb .nm{width:84px;text-align:left;padding:2px 4px;font-size:9px}
+.c{height:60px;position:relative}.ab{position:relative}.c:has(.ab+.ab) svg{width:30px;height:30px}.c:has(.ab+.ab){white-space:nowrap}.c:has(.ab+.ab) .ab{display:inline-block}.c .t{font-size:10px;font-weight:700;line-height:1}.c svg{display:block;margin:0 auto}
+.rb{font-size:8px;color:#06c;position:absolute;right:2px;bottom:1px}
+.sc{font-weight:700;font-size:12px}.pit{font-size:9px;margin:3px 0 6px;color:#333}
+.leg{font-size:9px;color:#555;margin-top:6px}
+.pb{page-break-before:always}
+@media print{.noprint{display:none}}
+</style></head><body>
+<div class="noprint" style="margin-bottom:6px"><button onclick="window.print()">🖨 印刷 / PDF保存（横向き）</button></div>
+<h1>${esc(g.teams.home)} vs ${esc(g.teams.away)}</h1><div class="meta">${esc(g.date||'')}　${esc(g.stadium||'')}　${esc(g.gameType||'')}</div>
+${team(g.batFirst==='home'?'home':'away')}
+<div class="pb"></div>
+${team(g.batFirst==='home'?'away':'home')}
+<div class="leg">読み方：菱形の太線＝打者が到達した塁、灰色塗り＝生還、赤数字＝アウトカウント（併殺は2つ）、「遊ゴ」＝遊撃ゴロ、「中安」＝中堅方向の安打、「四球」「死球」「K」＝三振。守備位置は入力時に選んだ打球方向。走塁中のアウト・進塁の細部は記録していないため、安打後の進塁は到達塁まで／得点は生還のみ表示。</div>
+</body></html>`;
+  const w=window.open('','_blank');
+  if(!w){toast('ポップアップがブロックされています');return;}
+  w.document.write(html);w.document.close();
+}
+
 function exportGamePDF(gi){
   const games = loadGames();
   const g = games[gi];
@@ -5251,7 +5339,7 @@ function _autoSaveInProgress(){
       lineup: JSON.parse(JSON.stringify(G.lineup)),
       log: [...G.log], pitchCount: {...G.pitchCount},
       winner: null, _inProgress: true,
-      atBatLog: [...G.atBatLog], batFirst: G.batFirst,
+      atBatLog: [...G.atBatLog], runLog: [...G.runLog], batFirst: G.batFirst,
       pitcherLog: [...G.pitcherLog],
       pitchLog: [...G.pitchLog],
       gameNote: G.gameNote||'',
