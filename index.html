@@ -3959,7 +3959,9 @@ function exportScorebook(gi){
   const POS={'投手':'投','捕手':'捕','一塁':'一','二塁':'二','三塁':'三','遊撃':'遊','左翼':'左','中堅':'中','右翼':'右'};
   const fd=f=>{ if(!f) return ''; const m=String(f).match(/^(\d)(.*)$/); return m?(POS[m[2]]||m[2]):f; };
   const OUTS=['K','ゴロ','フライ','犠','SF','FO','GO'];
-  function cell(a,scored){
+  const PL=g.pitchLog||[];
+  function marks(side,a){ const m=PL.filter(p=>p.batterTeam===side&&p.inning===a.inning&&p.half===a.half&&p.batter===a.name).map(p=>{const r=PITCH_RESULTS.find(x=>x.id===p.result);return r?r.mark:'';}).join(''); return m; }
+  function cell(a,scored,side){
     const r=a.result;
     const reach={H:1,'2B':2,'3B':3,HR:4,BB:1,HBP:1,CI:1,E:1,FC:1}[r]||0;
     const isOut=OUTS.includes(r)||r==='DP'||r==='TP';
@@ -3975,13 +3977,13 @@ function exportScorebook(gi){
     const fill=(scored||r==='HR')?'<polygon points="30,48 48,30 30,12 12,30" fill="#ddd"/>':'';
     const outNo=isOut?(r==='DP'?(a.outs+1)+'-'+(a.outs+2):r==='TP'?'3':(a.outs+1)):'';
     const svg=`<svg viewBox="0 0 60 60" width="46" height="46">${fill}<polygon points="30,48 48,30 30,12 12,30" fill="none" stroke="#999" stroke-width="1"/>${path}${outNo!==''?`<text x="30" y="35" text-anchor="middle" font-size="15" font-weight="700" fill="#c00">${outNo}</text>`:''}</svg>`;
-    return `<div class="ab"><div class="t">${esc(t)}</div>${svg}${a.rbi>0?`<div class="rb">打点${a.rbi}</div>`:''}</div>`;
+    return `<div class="ab"><div class="pm">${esc(marks(side,a))}</div><div class="t">${esc(t)}</div>${svg}${a.rbi>0?`<div class="rb">打点${a.rbi}</div>`:''}</div>`;
   }
   function team(side){
     const lineup=(g.lineup||{})[side]||[];
     const half=(g.batFirst===side)?'top':'bot';
     const myRuns=runs.filter(x=>x.team===side);
-    let head='<th class="nm">打順 / 選手</th>'; for(let i=1;i<=innings;i++) head+=`<th>${i}</th>`; head+='<th>打</th><th>安</th><th>点</th>';
+    let head='<th class="nm">打順 / 選手</th>'; for(let i=1;i<=innings;i++) head+=`<th>${i}</th>`; head+='<th>打席</th><th>打数</th><th>安打</th><th>打点</th><th>四死</th><th>三振</th>';
     let rows='';
     lineup.forEach((p,oi)=>{
       if(!p||!p.name) return;
@@ -3991,18 +3993,26 @@ function exportScorebook(gi){
       for(let i=1;i<=innings;i++){
         const abs=mine.filter(a=>a.inning===i&&a.half===half);
         if(!abs.length){cells+='<td class="c"></td>';continue;}
-        cells+='<td class="c">'+abs.map(a=>cell(a,myRuns.some(x=>x.inning===i&&x.name===a.name))).join('')+'</td>';
+        cells+='<td class="c">'+abs.map(a=>cell(a,myRuns.some(x=>x.inning===i&&x.name===a.name),side)).join('')+'</td>';
       }
       const ab=mine.filter(a=>!['BB','HBP','CI','犠','SF'].includes(a.result)).length;
       const h=mine.filter(a=>['H','2B','3B','HR'].includes(a.result)).length;
       const rbi=mine.reduce((x,a)=>x+(a.rbi||0),0);
-      rows+=`<tr><td class="nm"><b>${oi+1}</b> ${esc(p.pos||'')}<br>${names.map(n=>esc(n)).join('<br>↳')}</td>${cells}<td>${ab}</td><td>${h}</td><td>${rbi}</td></tr>`;
+      const pa=mine.length, bb=mine.filter(a=>['BB','HBP','CI'].includes(a.result)).length, kk=mine.filter(a=>a.result==='K').length;
+      rows+=`<tr><td class="nm"><b>${oi+1}</b> ${esc(p.pos||'')}<br>${names.map(n=>esc(n)).join('<br>↳')}</td>${cells}<td>${pa}</td><td>${ab}</td><td>${h}</td><td>${rbi}</td><td>${bb}</td><td>${kk}</td></tr>`;
     });
     const sc=(g.scores||{})[side]||[];
     let sr='<td class="nm"><b>得点</b></td>'; for(let i=0;i<innings;i++) sr+=`<td class="sc">${sc[i]!=null?sc[i]:''}</td>`;
-    sr+=`<td colspan="3" class="sc">${sc.reduce((a,b)=>a+(b||0),0)}</td>`;
-    const pit=lineup.filter(p=>p&&p.isPitcher&&p.name).map(p=>`${esc(p.name)} ${p.ip||0}回 自責${p.er||0}`).join('　／　');
-    return `<h2>${esc(g.teams[side])}（${half==='top'?'先攻':'後攻'}）</h2><table class="sb"><thead><tr>${head}</tr></thead><tbody>${rows}<tr>${sr}</tr></tbody></table><div class="pit">投手：${pit||'―'}</div>`;
+    sr+=`<td colspan="6" class="sc">${sc.reduce((a,b)=>a+(b||0),0)}</td>`;
+    const opp=side==='home'?'away':'home';
+    const prow=((g.lineup||{})[opp]||[]).filter(p=>p&&p.isPitcher&&p.name).map(p=>{
+      const L=log.filter(a=>a.team===side&&a.pitcherName===p.name);
+      const c=f=>L.filter(a=>f.includes(a.result)).length;
+      const np=PL.filter(x=>x.pitcher===p.name&&x.batterTeam===side).length;
+      return `<tr><td class="nm">${esc(p.name)}</td><td>${p.ip||0}</td><td>${L.length}</td><td>${np}</td><td>${c(['H','2B','3B','HR'])}</td><td>${c(['HR'])}</td><td>${c(['BB'])}</td><td>${c(['HBP'])}</td><td>${c(['K'])}</td><td>${p.er||0}</td></tr>`;
+    }).join('');
+    const pit=`<table class="sb" style="width:60%;margin-top:4px"><thead><tr><th class="nm">相手投手（${esc(g.teams[opp])}）</th><th>回</th><th>打者</th><th>投球数</th><th>安打</th><th>本塁打</th><th>四球</th><th>死球</th><th>三振</th><th>自責点</th></tr></thead><tbody>${prow||'<tr><td colspan="10">―</td></tr>'}</tbody></table>`;
+    return `<h2>${esc(g.teams[side])}（${half==='top'?'先攻':'後攻'}）</h2><table class="sb"><thead><tr>${head}</tr></thead><tbody>${rows}<tr>${sr}</tr></tbody></table>${pit}`;
   }
   const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>スコアブック ${esc(g.teams.home)} vs ${esc(g.teams.away)} ${esc(g.date||'')}</title>
 <style>
@@ -4014,7 +4024,7 @@ h2{font-size:12px;margin:10px 0 3px;background:#222;color:#fff;padding:2px 6px;d
 .sb th,.sb td{border:1px solid #444;text-align:center;padding:1px;vertical-align:middle}
 .sb th{background:#eee;font-size:9px}.sb .nm{width:84px;text-align:left;padding:2px 4px;font-size:9px}
 .c{height:60px;position:relative}.ab{position:relative}.c:has(.ab+.ab) svg{width:30px;height:30px}.c:has(.ab+.ab){white-space:nowrap}.c:has(.ab+.ab) .ab{display:inline-block}.c .t{font-size:10px;font-weight:700;line-height:1}.c svg{display:block;margin:0 auto}
-.rb{font-size:8px;color:#06c;position:absolute;right:2px;bottom:1px}
+.pm{font-size:7px;letter-spacing:-1px;line-height:1;color:#555;height:8px;overflow:hidden;white-space:nowrap}.rb{font-size:8px;color:#06c;position:absolute;right:2px;bottom:1px}
 .sc{font-weight:700;font-size:12px}.pit{font-size:9px;margin:3px 0 6px;color:#333}
 .leg{font-size:9px;color:#555;margin-top:6px}
 .pb{page-break-before:always}
@@ -4025,7 +4035,7 @@ h2{font-size:12px;margin:10px 0 3px;background:#222;color:#fff;padding:2px 6px;d
 ${team(g.batFirst==='home'?'home':'away')}
 <div class="pb"></div>
 ${team(g.batFirst==='home'?'away':'home')}
-<div class="leg">読み方：菱形の太線＝打者が到達した塁、灰色塗り＝生還、赤数字＝アウトカウント（併殺は2つ）、「遊ゴ」＝遊撃ゴロ、「中安」＝中堅方向の安打、「四球」「死球」「K」＝三振。守備位置は入力時に選んだ打球方向。走塁中のアウト・進塁の細部は記録していないため、安打後の進塁は到達塁まで／得点は生還のみ表示。</div>
+<div class="leg">読み方：菱形の上の小さな記号は投球経過（○ボール／●ストライク系／▲など入力時の記号）。菱形の太線＝打者が到達した塁、灰色塗り＝生還、赤数字＝アウトカウント（併殺は2つ）、「遊ゴ」＝遊撃ゴロ、「中安」＝中堅方向の安打、「四球」「死球」「K」＝三振。守備位置は入力時に選んだ打球方向。走塁中のアウト・進塁の細部は記録していないため、安打後の進塁は到達塁まで／得点は生還のみ表示。</div>
 </body></html>`;
   const w=window.open('','_blank');
   if(!w){toast('ポップアップがブロックされています');return;}
