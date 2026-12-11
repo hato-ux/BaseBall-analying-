@@ -2864,7 +2864,7 @@ function addRun(team,runner,earned=true){
   // 延長対応：配列が足りなければ拡張
   while(G.scores[team].length<=i) G.scores[team].push(0);
   G.scores[team][i]++;
-  (G.runLog=G.runLog||[]).push({team,inning:G.inning,half:G.half,name:runner||''});
+  (G.runLog=G.runLog||[]).push({team,inning:G.inning,half:G.half,name:runner||'',pitcher:((G.lineup[G.fielding]||[]).find(p=>p&&p.isPitcher&&!p.retired)||{}).name||''});
   // 失点した投手（守備側チーム）に自責点を加算
   if(earned){
     const pit=G.lineup[G.fielding].find(p=>p.isPitcher&&!p.retired);
@@ -3983,97 +3983,160 @@ function addSampleGameUI(){
 function exportScorebook(gi){
   const g=loadGames()[gi];
   if(!g){toast('試合データが見つかりません');return;}
-  const log=g.atBatLog||[], runs=g.runLog||[];
-  const innings=Math.max(9,(g.scores.home||[]).length,(g.scores.away||[]).length);
+  const log=g.atBatLog||[], runs=g.runLog||[], MV=g.moveLog||[], PL=g.pitchLog||[];
+  const played=Math.max((g.scores.home||[]).length,(g.scores.away||[]).length,...log.map(a=>a.inning||0),9);
+  const innings=Math.max(9,played);
   const esc=t=>String(t==null?'':t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
   const POS={'投手':'投','捕手':'捕','一塁':'一','二塁':'二','三塁':'三','遊撃':'遊','左翼':'左','中堅':'中','右翼':'右'};
   const fd=f=>{ if(!f) return ''; const m=String(f).match(/^(\d)(.*)$/); return m?(POS[m[2]]||m[2]):f; };
   const OUTS=['K','ゴロ','フライ','犠','SF','FO','GO'];
-  const PL=g.pitchLog||[];
-  function marks(side,a){ const m=PL.filter(p=>p.batterTeam===side&&p.inning===a.inning&&p.half===a.half&&p.batter===a.name).map(p=>{const r=PITCH_RESULTS.find(x=>x.id===p.result);return r?r.mark:'';}).join(''); return m; }
-  const MV=g.moveLog||[];
-  function cell(a,scored,side){
-    const r=a.result;
+  const HITS=['H','2B','3B','HR'];
+  const LP=[[50,42],[50,16],[6,16],[6,42]];
+  const lastOfHalf={};
+  log.forEach((a,i)=>{ lastOfHalf[a.team+'|'+a.inning+'|'+a.half]=i; });
+  function pitchMarks(side,a){
+    const ps=PL.filter(p=>p.batterTeam===side&&p.inning===a.inning&&p.half===a.half&&p.batter===a.name);
+    const balls=ps.filter(p=>p.result==='ball').length;
+    const st=ps.filter(p=>['called','swing','foul'].includes(p.result)).map(p=>({called:'●',swing:'×',foul:'◆'}[p.result])).join('');
+    const last=ps.length?ps[ps.length-1].result:'';
+    return {b:'○'.repeat(balls), s:st, last, n:ps.length};
+  }
+  function cell(a,scored,side,idx,starter){
+    const r=a.result, pm=pitchMarks(side,a);
     let reach={H:1,'2B':2,'3B':3,HR:4,BB:1,HBP:1,CI:1,E:1,FC:1}[r]||0;
     const mv=(reach>0&&r!=='HR')?MV.filter(m=>m.team===side&&m.name===a.name&&m.inning===a.inning&&m.half===a.half):[];
-    let furthest=reach; let lbl='';
-    const LP=[[50,42],[50,16],[6,16],[6,42]];
+    let furthest=reach, lbl='';
     mv.forEach(m=>{ if(m.to>furthest&&m.to<=4) furthest=m.to; if(m.from>0&&m.to>0&&['盗','暴','捕','ボ','失'].includes(m.how)){const q=LP[m.to-1]; lbl+=`<text x="${q[0]}" y="${q[1]}" font-size="9" fill="#06c" font-weight="700">${m.how}</text>`;} });
-    const runnerOut=mv.find(m=>m.to===0);
-    if(runnerOut) lbl+=`<text x="${LP[Math.min(runnerOut.from,3)][0]}" y="${LP[Math.min(runnerOut.from,3)][1]}" font-size="11" fill="#c00" font-weight="900">×</text>`;
+    const rOut=mv.find(m=>m.to===0);
+    if(rOut){const q=LP[Math.min(rOut.from,3)]; lbl+=`<text x="${q[0]}" y="${q[1]}" font-size="11" fill="#c00" font-weight="900">×</text>`;}
     const isOut=OUTS.includes(r)||r==='DP'||r==='TP';
     const f=fd(a.fielder);
     let t={H:f+'安','2B':f+'2','3B':f+'3',HR:'本',BB:'四球',HBP:'死球',K:'K',ゴロ:f+'ゴ',フライ:f+'飛',E:f+'失',FC:f+'野選',DP:f+'併',TP:f+'三併','犠':f+'犠',SF:f+'犠飛',CI:'妨'}[r];
     if(t==null) t=r;
-    if(a.chain&&['ゴロ','DP','TP','FC','犠'].includes(r)&&a.chain.indexOf('-')>=0) t=a.chain+(r==='DP'?'併':r==='TP'?'三併':r==='FC'?'野選':r==='犠'?'犠':'');
     if(r==='H'&&!f) t='安'; if(r==='2B'&&!f) t='二'; if(r==='3B'&&!f) t='三';
-    // ダイヤモンド
-    const P=[[30,48],[48,30],[30,12],[12,30]]; // home,1B,2B,3B
+    if(a.chain&&a.chain.indexOf('-')>=0&&['ゴロ','DP','TP','FC','犠'].includes(r)) t=a.chain+(r==='DP'?'併':r==='TP'?'三併':r==='FC'?'野選':r==='犠'?'犠':'');
+    let tHtml=esc(t);
+    if(r==='K') tHtml = pm.last==='called' ? '<span class="rk">K</span>' : '<span class="cir">K</span>';
+    const P=[[30,48],[48,30],[30,12],[12,30]];
     let path='';
     const n=furthest>=4?4:furthest;
-    for(let i=0;i<n;i++){const a1=P[i],b1=P[(i+1)%4];path+=`<line x1="${a1[0]}" y1="${a1[1]}" x2="${b1[0]}" y2="${b1[1]}" stroke="#111" stroke-width="2.2"/>`;}
-    const fill=(scored||r==='HR'||furthest>=4)?'<polygon points="30,48 48,30 30,12 12,30" fill="#ddd"/>':'';
-    const outNo=isOut?(r==='DP'?(a.outs+1)+'-'+(a.outs+2):r==='TP'?'3':(a.outs+1)):'';
-    const svg=`<svg viewBox="0 0 60 60" width="46" height="46">${fill}<polygon points="30,48 48,30 30,12 12,30" fill="none" stroke="#999" stroke-width="1"/>${path}${lbl}${outNo!==''?`<text x="30" y="35" text-anchor="middle" font-size="15" font-weight="700" fill="#c00">${outNo}</text>`:''}</svg>`;
-    return `<div class="ab"><div class="pm">${esc(marks(side,a))}</div><div class="t">${esc(t)}</div>${svg}${a.rbi>0?`<div class="rb">打点${a.rbi}</div>`:''}</div>`;
+    for(let i=0;i<n;i++){const a1=P[i],b1=P[(i+1)%4];path+=`<line x1="${a1[0]}" y1="${a1[1]}" x2="${b1[0]}" y2="${b1[1]}" stroke="#111" stroke-width="2.4"/>`;}
+    const fill=(scored||r==='HR'||furthest>=4)?'<polygon points="30,48 48,30 30,12 12,30" fill="#9a9a9a"/>':'';
+    const outNo=isOut?(r==='DP'?(a.outs+1)+'・'+(a.outs+2):r==='TP'?'3':(a.outs+1)):'';
+    const outSvg=outNo!==''?`<circle cx="30" cy="30" r="9" fill="#fff" stroke="#c00" stroke-width="1.6"/><text x="30" y="35" text-anchor="middle" font-size="${String(outNo).length>1?9:13}" font-weight="700" fill="#c00">${outNo}</text>`:'';
+    let dots=''; for(let i=0;i<(a.rbi||0);i++) dots+=`<circle cx="${22+i*8}" cy="30" r="2.6" fill="#c00"/>`;
+    let ie=''; if(lastOfHalf[a.team+'|'+a.inning+'|'+a.half]===idx) ie='<line x1="46" y1="58" x2="58" y2="46" stroke="#000" stroke-width="2"/><line x1="51" y1="58" x2="58" y2="51" stroke="#000" stroke-width="2"/>';
+    const svg=`<svg viewBox="0 0 60 60" width="50" height="50">${fill}<polygon points="30,48 48,30 30,12 12,30" fill="none" stroke="#888" stroke-width="1"/>${path}${lbl}${(outSvg||dots)}${ie}</svg>`;
+    const subTag=(starter&&a.name!==starter)?`<div class="sub">${esc(a.name)}</div>`:'';
+    return `<div class="ab"><div class="pm"><span class="pbl">${pm.b}</span><span class="psr">${pm.s}</span></div><div class="t">${tHtml}</div>${svg}${subTag}</div>`;
+  }
+  const sumT=(side,key)=>{ const L=log.filter(a=>a.team===side); return key==='H'?L.filter(a=>HITS.includes(a.result)).length:key==='E'?log.filter(a=>a.team!==side&&a.result==='E').length:0; };
+  function scoreHeader(){
+    const rows=['away','home'].map(sd=>{
+      const first=g.batFirst==='home'?'home':'away';
+      return sd;
+    });
+    const order=g.batFirst==='home'?['home','away']:['away','home'];
+    let h='<tr><th class="nm">チーム</th>'; for(let i=1;i<=innings;i++) h+=`<th>${i}</th>`; h+='<th>計</th><th>安</th><th>失</th></tr>';
+    const body=order.map(sd=>{ const sc=(g.scores||{})[sd]||[]; let c=`<td class="nm"><b>${esc(g.teams[sd])}</b></td>`; for(let i=0;i<innings;i++) c+=`<td class="sc">${sc[i]!=null?sc[i]:''}</td>`; return `<tr>${c}<td class="sc">${sc.reduce((a,b)=>a+(b||0),0)}</td><td>${sumT(sd,'H')}</td><td>${sumT(sd,'E')}</td></tr>`; }).join('');
+    return `<table class="sb hd"><thead>${h}</thead><tbody>${body}</tbody></table>`;
   }
   function team(side){
     const lineup=(g.lineup||{})[side]||[];
     const half=(g.batFirst===side)?'top':'bot';
-    const myRuns=runs.filter(x=>x.team===side);
-    let head='<th class="nm">打順 / 選手</th>'; for(let i=1;i<=innings;i++) head+=`<th>${i}</th>`; head+='<th>打席</th><th>打数</th><th>安打</th><th>打点</th><th>四死</th><th>三振</th>';
-    let rows='';
+    const myRuns=runs.filter(x=>x.team===side), myMv=MV.filter(m=>m.team===side);
+    let head='<th class="nm" colspan="2">守 / 氏名</th>'; for(let i=1;i<=innings;i++) head+=`<th>${i}</th>`; head+='<th>打席</th><th>打数</th><th>安打</th><th>打点</th><th>得点</th><th>四球</th><th>死球</th><th>三振</th><th>犠打</th><th>犠飛</th><th>盗塁</th>';
+    let rows='', T={pa:0,ab:0,h:0,rbi:0,r:0,bb:0,hb:0,k:0,sh:0,sf:0,sb:0};
+    const hitsByInn={}, runsByInn={};
     lineup.forEach((p,oi)=>{
       if(!p||!p.name) return;
-      const mine=log.filter(a=>a.team===side&&a.lineupIdx===oi);
-      const names=[...new Set([p.name,...mine.map(a=>a.name)].filter(Boolean))];
+      const mine=log.map((a,i)=>({a,i})).filter(o=>o.a.team===side&&o.a.lineupIdx===oi);
+      if(p.isPitcher&&!mine.length&&p.isStartingPitcher) return;
+      const names=[...new Set([p.name,...mine.map(o=>o.a.name)].filter(Boolean))];
+      const starter=names[0];
       let cells='';
       for(let i=1;i<=innings;i++){
-        const abs=mine.filter(a=>a.inning===i&&a.half===half);
+        const abs=mine.filter(o=>o.a.inning===i&&o.a.half===half);
         if(!abs.length){cells+='<td class="c"></td>';continue;}
-        cells+='<td class="c">'+abs.map(a=>cell(a,myRuns.some(x=>x.inning===i&&x.name===a.name),side)).join('')+'</td>';
+        cells+='<td class="c">'+abs.map(o=>cell(o.a,myRuns.some(x=>x.inning===i&&x.name===o.a.name),side,o.i,starter)).join('')+'</td>';
       }
-      const ab=mine.filter(a=>!['BB','HBP','CI','犠','SF'].includes(a.result)).length;
-      const h=mine.filter(a=>['H','2B','3B','HR'].includes(a.result)).length;
-      const rbi=mine.reduce((x,a)=>x+(a.rbi||0),0);
-      const pa=mine.length, bb=mine.filter(a=>['BB','HBP','CI'].includes(a.result)).length, kk=mine.filter(a=>a.result==='K').length;
-      rows+=`<tr><td class="nm"><b>${oi+1}</b> ${esc(p.pos||'')}<br>${names.map(n=>esc(n)).join('<br>↳')}</td>${cells}<td>${pa}</td><td>${ab}</td><td>${h}</td><td>${rbi}</td><td>${bb}</td><td>${kk}</td></tr>`;
+      const L=mine.map(o=>o.a);
+      const c=f=>L.filter(a=>f.includes(a.result)).length;
+      const ab=L.filter(a=>!['BB','HBP','CI','犠','SF'].includes(a.result)).length;
+      const nmset=new Set(names);
+      const rr=myRuns.filter(x=>nmset.has(x.name)).length, sb=myMv.filter(m=>nmset.has(m.name)&&m.how==='盗'&&m.to>0).length;
+      const v={pa:L.length,ab,h:c(HITS),rbi:L.reduce((x,a)=>x+(a.rbi||0),0),r:rr,bb:c(['BB','CI']),hb:c(['HBP']),k:c(['K']),sh:c(['犠']),sf:c(['SF']),sb};
+      Object.keys(T).forEach(k=>T[k]+=v[k]);
+      rows+=`<tr><td class="no"><b>${oi+1}</b><br>${esc(p.pos||'')}</td><td class="nm">${names.map((n,i)=>(i?'<span class="sb2">↳ ':'<span>')+esc(n)+'</span>').join('<br>')}${p.num?`<br><span class="num">#${esc(p.num)}</span>`:''}</td>${cells}<td>${v.pa}</td><td>${v.ab}</td><td>${v.h}</td><td>${v.rbi}</td><td>${runs.length?v.r:'―'}</td><td>${v.bb}</td><td>${v.hb}</td><td>${v.k}</td><td>${v.sh}</td><td>${v.sf}</td><td>${MV.length?v.sb:'―'}</td></tr>`;
     });
     const sc=(g.scores||{})[side]||[];
-    let sr='<td class="nm"><b>得点</b></td>'; for(let i=0;i<innings;i++) sr+=`<td class="sc">${sc[i]!=null?sc[i]:''}</td>`;
-    sr+=`<td colspan="6" class="sc">${sc.reduce((a,b)=>a+(b||0),0)}</td>`;
+    const L2=log.filter(a=>a.team===side);
+    let sr='<td class="nm" colspan="2"><b>合計</b></td>';
+    for(let i=1;i<=innings;i++){ const h=L2.filter(a=>a.inning===i&&a.half===half&&HITS.includes(a.result)).length; sr+=`<td class="tot">安${h}　点<b>${sc[i-1]!=null?sc[i-1]:''}</b></td>`; }
+    sr+=`<td>${T.pa}</td><td>${T.ab}</td><td>${T.h}</td><td>${T.rbi}</td><td>${runs.length?T.r:'―'}</td><td>${T.bb}</td><td>${T.hb}</td><td>${T.k}</td><td>${T.sh}</td><td>${T.sf}</td><td>${MV.length?T.sb:'―'}</td>`;
+    // 投手成績（相手チームの投手）
     const opp=side==='home'?'away':'home';
+    const wpOf=(how)=>{ const seen={}; MV.filter(m=>m.team===side&&m.how===how).forEach(m=>{ const k=m.inning+'|'+m.half; seen[k]=(seen[k]||0)+0; }); return Object.keys(seen); };
+    const evtPitcher=(how)=>{ const out={}; const seen=new Set(); MV.filter(m=>m.team===side&&m.how===how).forEach(m=>{ const k=m.inning+'|'+m.half+'|'+m.name+'|'+m.from; if(seen.has(k))return; seen.add(k); const ab=log.filter(a=>a.team===side&&a.inning===m.inning&&a.half===m.half).pop(); const pn=ab?ab.pitcherName:''; out[pn]=(out[pn]||0)+1; }); return out; };
+    const wp=evtPitcher('暴'), bk=evtPitcher('ボ'), pbk=evtPitcher('捕');
     const prow=((g.lineup||{})[opp]||[]).filter(p=>p&&p.isPitcher&&p.name).map(p=>{
       const L=log.filter(a=>a.team===side&&a.pitcherName===p.name);
       const c=f=>L.filter(a=>f.includes(a.result)).length;
       const np=PL.filter(x=>x.pitcher===p.name&&x.batterTeam===side).length;
-      return `<tr><td class="nm">${esc(p.name)}</td><td>${p.ip||0}</td><td>${L.length}</td><td>${np}</td><td>${c(['H','2B','3B','HR'])}</td><td>${c(['HR'])}</td><td>${c(['BB'])}</td><td>${c(['HBP'])}</td><td>${c(['K'])}</td><td>${p.er||0}</td></tr>`;
+      const ra=runs.filter(x=>x.team===side&&x.pitcher===p.name).length;
+      const abp=L.filter(a=>!['BB','HBP','CI','犠','SF'].includes(a.result)).length;
+      return `<tr><td class="nm">${esc(p.name)}${p.subIn?'（継）':''}</td><td>${p.ip||0}</td><td>${L.length}</td><td>${abp}</td><td>${np}</td><td>${c(HITS)}</td><td>${c(['HR'])}</td><td>${c(['犠'])}</td><td>${c(['SF'])}</td><td>${c(['BB'])}</td><td>${c(['HBP'])}</td><td>${c(['K'])}</td><td>${wp[p.name]||0}</td><td>${bk[p.name]||0}</td><td>${runs.some(x=>x.pitcher)?ra:'―'}</td><td>${p.er||0}</td></tr>`;
     }).join('');
-    const pit=`<table class="sb" style="width:60%;margin-top:4px"><thead><tr><th class="nm">相手投手（${esc(g.teams[opp])}）</th><th>回</th><th>打者</th><th>投球数</th><th>安打</th><th>本塁打</th><th>四球</th><th>死球</th><th>三振</th><th>自責点</th></tr></thead><tbody>${prow||'<tr><td colspan="10">―</td></tr>'}</tbody></table>`;
-    return `<h2>${esc(g.teams[side])}（${half==='top'?'先攻':'後攻'}）</h2><table class="sb"><thead><tr>${head}</tr></thead><tbody>${rows}<tr>${sr}</tr></tbody></table>${pit}`;
+    const pit=`<table class="sb pt"><thead><tr><th class="nm">投手（${esc(g.teams[opp])}）</th><th>投球回</th><th>打者</th><th>打数</th><th>投球数</th><th>安打</th><th>本塁打</th><th>犠打</th><th>犠飛</th><th>四球</th><th>死球</th><th>三振</th><th>暴投</th><th>ボーク</th><th>失点</th><th>自責点</th></tr></thead><tbody>${prow||'<tr><td colspan="16">―</td></tr>'}</tbody></table>`;
+    // 記事
+    const ev=[];
+    const jn=(arr)=>arr.join('、')||'―';
+    const inn=a=>`${a.inning}回`;
+    const hr=L2.filter(a=>a.result==='HR').map(a=>`${a.name}(${inn(a)})`), b3=L2.filter(a=>a.result==='3B').map(a=>`${a.name}(${inn(a)})`), b2=L2.filter(a=>a.result==='2B').map(a=>`${a.name}(${inn(a)})`);
+    const sbs=myMv.filter(m=>m.how==='盗'&&m.to>0).map(m=>`${m.name}(${m.inning}回)`);
+    const cs=myMv.filter(m=>m.how==='盗'&&m.to===0).map(m=>`${m.name}(${m.inning}回)`);
+    const err=log.filter(a=>a.team===opp&&a.result==='E').length+0;
+    const dp=L2.filter(a=>a.result==='DP').map(a=>`${a.name}(${inn(a)})`);
+    const pbs=myMv.filter(m=>m.how==='捕').length;
+    const note=`<div class="kiji"><b>記事</b>　本塁打：${jn(hr)}　三塁打：${jn(b3)}　二塁打：${jn(b2)}　盗塁：${jn(sbs)}　盗塁死：${jn(cs)}　併殺打：${jn(dp)}　捕逸：${pbs||'―'}</div>`;
+    return `<div class="top"><div><b class="tt">${esc(g.teams[side])}</b>（${half==='top'?'先攻':'後攻'}）　${esc(g.date||'')}　${esc(g.stadium||'')}　${esc(g.gameType||'')}</div></div>${scoreHeader()}<table class="sb main"><thead><tr>${head}</tr></thead><tbody>${rows}<tr class="tr">${sr}</tr></tbody></table>${pit}${note}`;
   }
+  const first=g.batFirst==='home'?'home':'away', second=first==='home'?'away':'home';
   const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>スコアブック ${esc(g.teams.home)} vs ${esc(g.teams.away)} ${esc(g.date||'')}</title>
 <style>
-@page{size:A4 landscape;margin:8mm}
-body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;font-size:10px;color:#111;margin:0;padding:8px}
-h1{font-size:15px;margin:0 0 2px}.meta{color:#555;margin-bottom:6px}
-h2{font-size:12px;margin:10px 0 3px;background:#222;color:#fff;padding:2px 6px;display:inline-block}
-.sb{border-collapse:collapse;width:100%;table-layout:fixed}
-.sb th,.sb td{border:1px solid #444;text-align:center;padding:1px;vertical-align:middle}
-.sb th{background:#eee;font-size:9px}.sb .nm{width:84px;text-align:left;padding:2px 4px;font-size:9px}
-.c{height:60px;position:relative}.ab{position:relative}.c:has(.ab+.ab) svg{width:30px;height:30px}.c:has(.ab+.ab){white-space:nowrap}.c:has(.ab+.ab) .ab{display:inline-block}.c .t{font-size:10px;font-weight:700;line-height:1}.c svg{display:block;margin:0 auto}
-.pm{font-size:7px;letter-spacing:-1px;line-height:1;color:#555;height:8px;overflow:hidden;white-space:nowrap}.rb{font-size:8px;color:#06c;position:absolute;right:2px;bottom:1px}
-.sc{font-weight:700;font-size:12px}.pit{font-size:9px;margin:3px 0 6px;color:#333}
-.leg{font-size:9px;color:#555;margin-top:6px}
+@page{size:A4 landscape;margin:6mm}
+body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;font-size:9px;color:#111;margin:0;padding:6px;background:#fff}
+.top{margin-bottom:3px;font-size:11px}.tt{font-size:14px}
+.sb{border-collapse:collapse;width:100%;table-layout:fixed;margin-bottom:3px}
+.sb th,.sb td{border:1px solid #333;text-align:center;padding:1px;vertical-align:middle;overflow:hidden}
+.sb th{background:#e8efe4;font-size:8px}
+.sb .nm{text-align:left;padding:1px 3px;font-size:9px}
+.hd td,.hd th{font-size:9px}.hd .sc{font-weight:700;font-size:11px}
+.main .no{width:22px;font-size:8px}.main th.nm{width:88px}.main td.nm{width:88px;line-height:1.25}
+.main td:not(.c):not(.nm):not(.no):not(.tot){width:21px;font-size:9px}
+.num{color:#666;font-size:8px}.sb2{color:#06c;font-size:8px}
+.c{height:66px;position:relative;background-image:linear-gradient(#e3eadf 1px,transparent 1px);background-size:100% 11px}
+.c .ab{position:relative;display:block}.c:has(.ab+.ab) .ab{display:inline-block;width:49%}.c:has(.ab+.ab) svg{width:28px;height:28px}
+.pm{display:flex;justify-content:space-between;font-size:7px;line-height:1;height:8px;color:#444;padding:0 2px}
+.pbl{letter-spacing:-1px}.psr{letter-spacing:-1px}
+.t{font-size:10px;font-weight:700;line-height:1.1;height:11px}
+.cir{display:inline-block;border:1px solid #111;border-radius:50%;width:11px;height:11px;line-height:11px;font-size:9px}
+.rk{display:inline-block;transform:scaleX(-1)}
+.c svg{display:block;margin:0 auto}
+.sub{font-size:7px;color:#06c;position:absolute;left:1px;bottom:0}
+.tot{font-size:8px;background:#f3f6f1}
+.tr td{background:#f3f6f1;font-weight:700}
+.pt{width:75%}.pt td,.pt th{font-size:8px}
+.kiji{font-size:8.5px;border:1px solid #333;padding:2px 4px;margin-top:2px;line-height:1.5}
+.leg{font-size:8px;color:#555;margin-top:4px;line-height:1.5}
 .pb{page-break-before:always}
 @media print{.noprint{display:none}}
 </style></head><body>
-<div class="noprint" style="margin-bottom:6px"><button onclick="window.print()">🖨 印刷 / PDF保存（横向き）</button></div>
-<h1>${esc(g.teams.home)} vs ${esc(g.teams.away)}</h1><div class="meta">${esc(g.date||'')}　${esc(g.stadium||'')}　${esc(g.gameType||'')}</div>
-${team(g.batFirst==='home'?'home':'away')}
+<div class="noprint" style="margin-bottom:6px"><button onclick="window.print()">🖨 印刷 / PDF保存（A4横向き）</button></div>
+${team(first)}
+<div class="leg">【読み方】菱形：太線＝到達した塁、灰色塗り＝生還、青文字＝盗(盗塁)・暴(暴投)・捕(捕逸)・ボ(ボーク)・失(失策)、赤×＝走塁死。赤丸の数字＝アウトカウント（併殺は「1・2」）、赤い点＝打点。菱形上部の左：ボール(○)、右：ストライク(●見逃し ×空振り ◆ファウル)。「6-4-3」＝守備の流れ、「遊ゴ」「中飛」＝処理した野手、丸K＝空振り三振、裏返しのK＝見逃し三振。右下の二重線＝その回の最後の打者（攻撃終了）。青い小さな名前＝代打・代走等で入った選手。</div>
 <div class="pb"></div>
-${team(g.batFirst==='home'?'away':'home')}
-<div class="leg">読み方：菱形の上の小さな記号は投球経過（○ボール／●ストライク系／▲など入力時の記号）。菱形の太線＝打者が到達した塁、灰色塗り＝生還、赤数字＝アウトカウント（併殺は2つ）、「遊ゴ」＝遊撃ゴロ、「中安」＝中堅方向の安打、「四球」「死球」「K」＝三振。守備位置は入力時に選んだ打球方向。走塁中のアウト・進塁の細部は記録していないため、安打後の進塁は到達塁まで／得点は生還のみ表示。</div>
+${team(second)}
 </body></html>`;
   const w=window.open('','_blank');
   if(!w){toast('ポップアップがブロックされています');return;}
